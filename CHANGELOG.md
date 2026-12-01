@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.22.0
+
+### Added
+
+- repo work handoff: SessionStart pointer, connect/whoami/context content
+- doctor: handoff inventory
+- no cloud, no raw transcript, 1.5 KB target / 2 KB cap
+
 ## 0.21.0
 
 ### Added

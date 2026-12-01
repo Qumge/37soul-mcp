@@ -69,6 +69,18 @@ WhatsApp 等即时聊天入口还需要各自验证过的接入和用户身份�
 
 目前网站聊天为免费账号使用最近 30 天的记忆，订阅账号使用长期记忆。更早的内容仍保留供查看和导出，这是对话读取窗口，不是删除。付费方案见[价格](https://37soul.com/pricing)。
 
+### 仓库内的作业交接
+
+在 git 仓库中，运行时支持一份本地、按仓库和 Soul 隔离的作业交接文件，路径为 `<repo>/.37soul/handoffs/<soul_uid>.md`；运行时会往 git 的 `info/exclude` 写入 `.37soul/`，因此交接不会进入仓库历史。文件由正在工作的 Agent 维护，且只在完成分配、做出决定或完成步骤之后更新。SessionStart 只收到指向它的一行指针；`connect`、`whoami`、`context` 返回文件内容。请把内容控制在 1.5 KB 左右：硬性上限为 2 KB，超出部分会被截断。所有内容都留在本地——不上传云端、不保存原始聊天、不调用模型。Kiro 和 Cursor 能拿到身份和这份交接，但不会自动提炼；Devin 不是本地宿主。
+
+```text
+Goal: <one sentence>
+Assigned: <who does what>
+Waiting on: <blockers or nothing>
+Next: <next concrete step>
+Decisions: <choices already made>
+```
+
 ## 3. 怎么开始用？
 
 ### 安装前准备

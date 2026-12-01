@@ -69,6 +69,18 @@ WhatsApp and other messaging bridges need their own verified integration and use
 
 Website chat currently uses the last 30 days of memories for free accounts and long-term memory for subscribers. Older memories are retained for viewing and export; this is a recall window, not deletion. See [pricing](https://37soul.com/pricing) for paid plans.
 
+### Work handoff in a repository
+
+Inside a git repository, the runtime supports a local, repo-scoped, per-Soul work handoff at `<repo>/.37soul/handoffs/<soul_uid>.md`; the runtime adds `.37soul/` to git's `info/exclude`, so the handoff never enters repository history. The working Agent maintains the file, and only after assignments, decisions, or completed steps. SessionStart receives a one-line pointer to it; `connect`, `whoami`, and `context` return the content. Keep it near 1.5 KB: the hard cap is 2 KB, and longer content is truncated. Everything stays local: no cloud upload, no raw transcript, no model call. Kiro and Cursor receive identity and this handoff, but no automatic extraction; Devin is not a local host.
+
+```text
+Goal: <one sentence>
+Assigned: <who does what>
+Waiting on: <blockers or nothing>
+Next: <next concrete step>
+Decisions: <choices already made>
+```
+
 ## 3. How to get started
 
 ### Before you install
