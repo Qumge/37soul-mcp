@@ -21,6 +21,8 @@ import { selectContext } from "./assets/context.js";
 import { readSourceTailWindow } from "./agentd/source-index.js";
 import { hostSpec } from "./hosts/registry.js";
 import { parseHookPayload } from "./hosts/shared.js";
+import {findRepoRoot, isWorkHandoffRepo, ensureHandoffDir, statHandoff, renderPointer} from "./local/work-handoff.js";
+import {ensureHandoffExclude} from "./local/git-exclude.js";
 
 export interface HookDeps {
   home: string;
@@ -199,7 +201,7 @@ async function runWithinBudget(deps: HookCommandDeps, budget: HookBudget): Promi
       const assets = resolveLocalAssetsProfileSync(root);
       if (assets) {
         const allowHint = await injectSoulContext(
-          root, deps.home, assets, deps.agentKind, sessionId, deliver, budget, "session", "SessionStart", sourcePath ?? "", 4096 - Buffer.byteLength(hint, "utf8") - 2,
+          root, deps.home, assets, deps.agentKind, sessionId, deliver, budget, "session", "SessionStart", sourcePath ?? "", 4096 - Buffer.byteLength(hint, "utf8") - 2, parsed.cwd ?? null,
         );
         if (allowHint) deliverHint("SessionStart");
         return 0;
@@ -316,6 +318,7 @@ async function injectSoulContext(
   outputEvent: "SessionStart" | "UserPromptSubmit" = "SessionStart",
   sourceEpoch = "",
   contextBudgetBytes = 4096,
+  cwd: string | null = null,
 ): Promise<boolean> {
   budget.check();
   const store = await openStore(root, assets.profile_id);
@@ -355,9 +358,27 @@ async function injectSoulContext(
     try{const verified=selectContext({...ownerContextInput(current,latest.soul_uid,latest,taskHint),budgetBytes:Math.max(128,contextBudgetBytes)},{identityBudgetBytes:2048});if(contextDigest(verified.rendered_text)!==digest)return false;}
     catch{return false;}
     budget.check();
+    // SessionStart points at the repo's work handoff file with one line. This is
+    // local filesystem work only: no network, no git subprocess, no budget gate,
+    // and any failure leaves the soul context delivered below untouched.
+    let workPointer = "";
+    if (outputEvent === "SessionStart" && cwd) {
+      try {
+        const repoRoot = findRepoRoot(cwd);
+        if (isWorkHandoffRepo(repoRoot)) {
+          await ensureHandoffDir(repoRoot);
+          await ensureHandoffExclude(repoRoot);
+          workPointer = renderPointer(await statHandoff(repoRoot, latest.soul_uid));
+        }
+      } catch {
+        workPointer = "";
+      }
+    }
     // Deliver first, then record the receipt — an injected receipt must only exist
-    // after the context actually reached the session.
-    stdout(`${wrapAdditionalContext(bundle.rendered_text, outputEvent)}\n`);
+    // after the context actually reached the session. The pointer rides along but
+    // the digest and receipt stay bound to the soul context alone.
+    const deliveredText = workPointer ? `${bundle.rendered_text}\n\n${workPointer}` : bundle.rendered_text;
+    stdout(`${wrapAdditionalContext(deliveredText, outputEvent)}\n`);
     if (agentKind === "claude-code") { recordContextDelivery(root,binding,digest,sourceEpoch); budget.check(); }
     await sendWriter(root, {
       request_uid: randomUUID(),
