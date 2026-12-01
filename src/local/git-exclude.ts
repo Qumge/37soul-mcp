@@ -46,7 +46,9 @@ export async function ensureExclude(cwd: string, runGit: RunGit = defaultRunGit)
  * Handles a normal checkout (`.git` directory), a worktree or submodule
  * (`.git` file with `gitdir: <path>`, relative paths resolved against
  * `repoRoot`), and a shared store (`<gitDir>/commondir`, resolved against
- * `gitDir`). A missing or unreadable `.git` yields null.
+ * `gitDir`). A missing or unreadable `.git` yields null, and so does a pointer
+ * whose resolved git dir or commondir target is not an existing directory —
+ * a corrupt pointer must never make the caller create `<target>/info`.
  */
 export async function resolveExcludePath(repoRoot: string): Promise<string | null> {
   const root = path.resolve(repoRoot);
@@ -72,15 +74,28 @@ export async function resolveExcludePath(repoRoot: string): Promise<string | nul
   const target = firstLine.slice("gitdir:".length).trim();
   if (target === "") return null;
   const gitDir = path.resolve(root, target);
+  if (!(await isDirectory(gitDir))) return null;
 
   let commonDir = gitDir;
   try {
     const common = (await readFile(path.join(gitDir, "commondir"), "utf8")).trim();
-    if (common !== "") commonDir = path.resolve(gitDir, common);
+    if (common !== "") {
+      const resolved = path.resolve(gitDir, common);
+      if (!(await isDirectory(resolved))) return null;
+      commonDir = resolved;
+    }
   } catch {
     // No commondir (plain worktree or submodule): the gitdir itself is the store.
   }
   return path.join(commonDir, "info", "exclude");
+}
+
+async function isDirectory(target: string): Promise<boolean> {
+  try {
+    return (await stat(target)).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 /** Filesystem-only variant for the SessionStart hot path; never throws. */

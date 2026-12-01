@@ -161,7 +161,7 @@ CLI 会保留照片的托管副本，移动或删除原文件不会破坏它。�
 
 然后直接对本地 Agent 说：**“连接 Sophia Ramirez。”** 它会找到并取回这个已有 Soul，使用同一份登录完成接入。重名时再确认具体角色；找不到时不会擅自创建替代角色。以后换另一个已有 Soul，也复用这份账号登录。完整对话留在本地。
 
-Agent 内部使用 `37soul hosts` 查看目录，再用 `37soul connect --name 名字` 或 `--host ID`，配合原生 hook 给出的准确会话参数完成接入。只有返回 `connection.state: attached` 才表示已接入该会话；`whoami` 在选择后只读身份。登录不会自动选择或下载所有 Soul，也不需要再为远程 MCP 做一次 OAuth。此前明确撤销的权限需要单独重新授权，已缩小的授权范围会保留。同一有效账号重复安装会复用已有资料。
+Agent 内部使用 `37soul hosts` 查看目录，再用 `37soul connect --name 名字` 或 `--host ID`，配合原生 hook 给出的准确会话参数完成接入。只有返回 `connection.state: attached` 才表示已接入该会话；`whoami` 在选择后读取身份，不会更改已选 Soul，但可能创建本地作业交接目录，并把 `.37soul/` 写进 `.git/info/exclude`。登录不会自动选择或下载所有 Soul，也不需要再为远程 MCP 做一次 OAuth。此前明确撤销的权限需要单独重新授权，已缩小的授权范围会保留。同一有效账号重复安装会复用已有资料。
 
 ### 第三步：让宿主加载连接
 

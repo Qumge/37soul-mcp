@@ -1028,15 +1028,19 @@ async function localIdentityCommand(root: string, rest: string[], io: CliIO, dep
       const result = await runWriterCommand(root, profile, "connect_session", {device_id:snap.device_id,runtime_kind:runtime,native_session_id:session,soul_uid:soul.soul_uid,...(sourceOptional ? {source_boundary_optional:true} : {}),...(runtime === "codex" && nativeSession === session ? {source_mode:"codex-native"} : {})});
       if (!result.ok) throw new StoreError(result.error.code,result.error.message);
       await requireActive();identity.connection={...(result.result as Record<string,unknown>),state:"attached"};
-    } else {
-      const store = await openStore(root, profile);
-      try {
-        const snap = await store.read();
-        boundSoulUid = Object.values(snap.souls).find(s => s.legacy_host_id === hostId)?.soul_uid;
-      } finally { await store.close(); }
     }
-    if (boundSoulUid) {
-      try {
+    // Reading the work handoff is best-effort. For whoami this block also
+    // resolves the Soul uid from the local store, so a store failure must not
+    // fail the identity command: it only omits work_handoff.
+    try {
+      if (!boundSoulUid) {
+        const store = await openStore(root, profile);
+        try {
+          const snap = await store.read();
+          boundSoulUid = Object.values(snap.souls).find(s => s.legacy_host_id === hostId)?.soul_uid;
+        } finally { await store.close(); }
+      }
+      if (boundSoulUid) {
         const repoRoot = findRepoRoot(process.cwd());
         if (isWorkHandoffRepo(repoRoot)) {
           await ensureHandoffDir(repoRoot);
@@ -1045,9 +1049,9 @@ async function localIdentityCommand(root: string, rest: string[], io: CliIO, dep
           identity.work_handoff = workHandoffPayload(handoff, handoffPath(repoRoot, boundSoulUid));
           if (!attach && handoff) delete identity.recent_work;
         }
-      } catch {
-        // A work handoff must never fail the identity command.
       }
+    } catch {
+      // A work handoff must never fail the identity command.
     }
     io.stdout(`${JSON.stringify(attach?compactConnectionIdentity(identity):identity,null,2)}\n`);return 0;
   } catch(error) {io.stderr(`${error instanceof StoreError ? error.message : "Could not connect the selected Soul. Retry locally without remote OAuth."}\n`);return 1;}

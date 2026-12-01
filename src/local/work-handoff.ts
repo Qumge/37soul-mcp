@@ -77,6 +77,33 @@ function hasGitEntry(dir: string): boolean {
   }
 }
 
+/**
+ * Promise-based twin of `findRepoRoot` for the SessionStart hook: same walk-up
+ * semantics and fallback, but each probe yields to the event loop so a timeout
+ * can interrupt it on a slow or network filesystem. The sync version stays for
+ * CLI and doctor call sites.
+ */
+export async function findRepoRootAsync(cwd: string): Promise<string> {
+  const start = path.resolve(cwd);
+  let current = start;
+  for (let depth = 0; depth <= MAX_REPO_WALK; depth += 1) {
+    if (await hasGitEntryAsync(current)) return current;
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return start;
+}
+
+async function hasGitEntryAsync(dir: string): Promise<boolean> {
+  try {
+    await stat(path.join(dir, ".git"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function handoffPath(repoRoot: string, soulUid: string): string {
   if (!SOUL_UID_PATTERN.test(soulUid)) {
     throw new TypeError(`invalid Soul uid: ${JSON.stringify(soulUid)}`);

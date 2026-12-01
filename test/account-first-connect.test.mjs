@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, {beforeEach, afterEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -12,6 +12,12 @@ const token='SYNTHETIC-ACCOUNT-FIRST-TOKEN';
 const roles=[{id:277,nickname:'Sophia Ramirez',soul_uid:'10000000-0000-4000-8000-000000000277'},{id:278,nickname:'Nyx',soul_uid:'10000000-0000-4000-8000-000000000278'}];
 const flags=['--agent','claude-code','--session','current-session'];
 function output(){const out={stdout:'',stderr:''};return {out,stdout:s=>out.stdout+=s,stderr:s=>out.stderr+=s,stdin:async()=>''};}
+// Identity commands resolve a repo from cwd. Every test runs inside a throwaway
+// repo so it can never create `.37soul/` in the package checkout or edit the
+// shared `.git/info/exclude`; cwd is restored before the repo is removed.
+let previousRepoCwd, testRepo;
+beforeEach(async()=>{previousRepoCwd=process.cwd();testRepo=await mkdtemp(path.join(tmpdir(),'account-first-cwd-'));await mkdir(path.join(testRepo,'.git'),{recursive:true});process.chdir(testRepo);});
+afterEach(async()=>{try{process.chdir(previousRepoCwd);}finally{await rm(testRepo,{recursive:true,force:true});}});
 async function read(root){const s=await openStore(root,'p1');try{return await s.read();}finally{await s.close();}}
 async function fixture(t){
  const home=await mkdtemp(path.join(tmpdir(),'account-first-'));const root=path.join(home,'.37soul');const previous={home:process.env.SOUL37_HOME,base:process.env.SOUL37_BASE_URL,fetch:globalThis.fetch};process.env.SOUL37_HOME=home;delete process.env.SOUL37_BASE_URL;

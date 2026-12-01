@@ -4,7 +4,7 @@ import {mkdtemp, mkdir, writeFile, rm, stat, chmod} from 'node:fs/promises';
 import {tmpdir, homedir} from 'node:os';
 import path from 'node:path';
 import {
-  findRepoRoot, handoffPath, statHandoff, readHandoff,
+  findRepoRoot, findRepoRootAsync, handoffPath, statHandoff, readHandoff,
   renderPointer, renderHandoffText, workHandoffPayload, ensureHandoffDir, isWorkHandoffRepo,
 } from '../dist/local/work-handoff.js';
 
@@ -33,6 +33,16 @@ test('findRepoRoot accepts a worktree .git file and falls back to cwd', async t 
   const loose = await mkdtemp(path.join(tmpdir(), 'work-handoff-loose-'));
   t.after(() => rm(loose, {recursive: true, force: true}));
   assert.equal(findRepoRoot(loose), loose);
+});
+
+test('findRepoRootAsync walks up like the sync version and falls back to cwd', async t => {
+  const project = await repo(t, {git: 'dir'});
+  assert.equal(await findRepoRootAsync(path.join(project, 'src', 'deep')), project);
+  const worktree = await repo(t, {git: 'file'});
+  assert.equal(await findRepoRootAsync(worktree), worktree);
+  const loose = await mkdtemp(path.join(tmpdir(), 'work-handoff-loose-async-'));
+  t.after(() => rm(loose, {recursive: true, force: true}));
+  assert.equal(await findRepoRootAsync(loose), loose);
 });
 
 test('handoffPath is per Soul, not per display name', () => {

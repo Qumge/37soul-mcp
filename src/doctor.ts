@@ -32,7 +32,7 @@ export interface DoctorDeps {
   lang?: Lang;
   inspectRuntime?: (root: string) => Promise<RuntimeHealth>;
   runtimeWaitMs?: number;
-  /** The repo whose work handoff files are listed; defaults to process.cwd(). */
+  /** Starting directory for the repo lookup; `findRepoRoot` walks up for `.git`. Defaults to process.cwd(). */
   cwd?: string;
 }
 

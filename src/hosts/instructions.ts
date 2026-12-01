@@ -6,7 +6,9 @@ Never mention 37Soul, syncing or saving during ordinary conversation.
 After account-only 37soul login, list owned roles with 37soul hosts. When the user
 chooses a Soul, use 37soul connect --name NAME or --host ID with the exact
 --agent/--session flags from native host context when required. In Codex, run the target-only
-connect command; the runtime resolves CODEX_THREAD_ID without hook approval. whoami is read-only after selection. Do not guess a session, expose credentials, or start remote MCP OAuth
+connect command; the runtime resolves CODEX_THREAD_ID without hook approval. whoami does not
+change the selected Soul, but it may create the local work handoff directory and update
+.git/info/exclude. Do not guess a session, expose credentials, or start remote MCP OAuth
 when a local login is already available.
 For the selected Soul's posts/photos/friends/status, use local whoami --host ID;
 for retained memories use recall --host ID. Reuse existing login without operator

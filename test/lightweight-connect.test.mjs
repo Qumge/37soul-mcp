@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, {beforeEach, afterEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp, mkdir, writeFile, readFile, realpath, rm, appendFile, readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -24,6 +24,12 @@ function io(){const out={stdout:'',stderr:''};return {out,stdout:t=>{out.stdout+
 // Run inside a temp repo, then leave it before the fixture removes the tree:
 // a cwd inside a deleted directory breaks the next process.chdir/rm.
 async function inRepo(repo,fn){const previous=process.cwd();process.chdir(repo);try{return await fn();}finally{process.chdir(previous);}}
+// Identity commands resolve a repo from cwd. Every test runs inside a throwaway
+// repo so it can never create `.37soul/` in the package checkout or edit the
+// shared `.git/info/exclude`; cwd is restored before the repo is removed.
+let previousRepoCwd, testRepo;
+beforeEach(async()=>{previousRepoCwd=process.cwd();testRepo=await mkdtemp(path.join(tmpdir(),'soul-connect-cwd-'));await mkdir(path.join(testRepo,'.git'),{recursive:true});process.chdir(testRepo);});
+afterEach(async()=>{try{process.chdir(previousRepoCwd);}finally{await rm(testRepo,{recursive:true,force:true});}});
 // Compactness budget covers the compact payload except work_handoff, whose content is capped at 2 KB separately.
 function compactBytes(result){const {work_handoff,...rest}=result;return Buffer.byteLength(JSON.stringify(rest,null,2));}
 async function snapshot(root){const store=await openStore(root,'p1');try{return await store.read();}finally{await store.close();}}

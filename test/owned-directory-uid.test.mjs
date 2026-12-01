@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -26,6 +26,12 @@ const key = { profile_id: 'p1', device_id: 'device', runtime_kind: 'claude-code'
 const base = 'https://uuid-contract.example';
 const token = 'SYNTHETIC-UUID-CONTRACT-TOKEN';
 const output = () => { const result = { stdout: '', stderr: '' }; return { result, stdout: s => result.stdout += s, stderr: s => result.stderr += s, stdin: async () => '' }; };
+// Identity commands resolve a repo from cwd. Every test runs inside a throwaway
+// repo so it can never create `.37soul/` in the package checkout or edit the
+// shared `.git/info/exclude`; cwd is restored before the repo is removed.
+let previousRepoCwd, testRepo;
+beforeEach(async () => { previousRepoCwd = process.cwd(); testRepo = await mkdtemp(path.join(tmpdir(), 'owned-directory-cwd-')); await mkdir(path.join(testRepo, '.git'), { recursive: true }); process.chdir(testRepo); });
+afterEach(async () => { try { process.chdir(previousRepoCwd); } finally { await rm(testRepo, { recursive: true, force: true }); } });
 
 async function fixture(t, uid = PG_UID) {
   const home = await mkdtemp(path.join(tmpdir(), 'owned-directory-uid-'));

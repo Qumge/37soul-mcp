@@ -458,12 +458,16 @@ test('hook command: first SessionStart waits for writer-created binding before i
     { mode: 0o600 },
   );
 
+  // The hook creates `.37soul/handoffs/` for the payload cwd; keep it inside
+  // the test's temp home instead of a shared /tmp path.
+  const cwd = path.join(home, 'first-repo');
+  mkdirSync(cwd, { recursive: true });
   const writer = await startWriter(root);
   const io = capture();
   await runHookCommand({
     home, agentKind: 'claude-code', event: 'SessionStart',
     fetch: async () => { throw new Error('no repo brief in assets mode'); },
-    stdin: JSON.stringify({ session_id: sessionId, cwd: '/tmp/first', hook_event_name: 'SessionStart', source: 'startup' }),
+    stdin: JSON.stringify({ session_id: sessionId, cwd, hook_event_name: 'SessionStart', source: 'startup' }),
     stdout: io.stdout, stderr: io.stderr,
     getGitState: async () => { throw new Error('no repo brief in assets mode'); },
   });

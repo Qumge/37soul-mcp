@@ -168,7 +168,9 @@ another owned Soul reuses this login. Raw conversations stay local.
 
 The Agent uses `37soul hosts` and `37soul connect --name NAME` (or `--host ID`) with
 its exact native hook session flags. Only `connection.state: attached` confirms that
-session's attachment. `whoami` reads identity after selection. Account login does not
+session's attachment. `whoami` reads identity after selection without changing the selected
+Soul; it may also create the local work handoff directory and add `.37soul/` to
+`.git/info/exclude`. Account login does not
 automatically select or download every Soul, and does not need a second remote OAuth.
 Previously revoked permissions require explicit reauthorization; narrower permissions
 are preserved. Reinstalling with a valid account reuses its existing local profile.

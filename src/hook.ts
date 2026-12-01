@@ -21,7 +21,7 @@ import { selectContext } from "./assets/context.js";
 import { readSourceTailWindow } from "./agentd/source-index.js";
 import { hostSpec } from "./hosts/registry.js";
 import { parseHookPayload } from "./hosts/shared.js";
-import {findRepoRoot, isWorkHandoffRepo, ensureHandoffDir, statHandoff, renderPointer} from "./local/work-handoff.js";
+import {findRepoRootAsync, isWorkHandoffRepo, ensureHandoffDir, statHandoff, renderPointer} from "./local/work-handoff.js";
 import {ensureHandoffExclude} from "./local/git-exclude.js";
 
 export interface HookDeps {
@@ -294,11 +294,55 @@ async function emitRuntimeEvent(
   }, { timeoutMs: budget.remaining() });
 }
 
+/** Keep enough budget after the optional handoff pointer to deliver the soul context. */
+export const POINTER_BUDGET_MARGIN_MS = 50;
+
+/** Resolve `work` within `ms`, otherwise return `fallback`; late work is ignored. */
+export async function withTimeBox<T>(ms: number, work: Promise<T>, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<T>((resolve) => {
+        timer = setTimeout(() => resolve(fallback), Math.max(1, ms));
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 /**
- * Assets-mode Soul-context injection (Task 6). Read-only: the bound native session
- * is looked up from the snapshot (never written here — binding creation stays with
- * the writer/scheduler), the context is rendered by the shared selector, delivered
- * to stdout, and only then is the `injected` receipt recorded through the writer.
+ * Build the optional SessionStart work handoff pointer. The soul context is
+ * mandatory and the pointer is not: when the shared hook budget is below the
+ * margin the pointer is skipped, and the lookup races a timer so a slow disk
+ * cannot hold delivery past the deadline. `build` is injectable for tests.
+ */
+export async function renderSessionStartPointer(
+  cwd: string,
+  soulUid: string,
+  remainingMs: number,
+  build: () => Promise<string> = async () => {
+    const repoRoot = await findRepoRootAsync(cwd);
+    if (!isWorkHandoffRepo(repoRoot)) return "";
+    await ensureHandoffDir(repoRoot);
+    await ensureHandoffExclude(repoRoot);
+    return renderPointer(await statHandoff(repoRoot, soulUid));
+  },
+): Promise<string> {
+  if (remainingMs < POINTER_BUDGET_MARGIN_MS) return "";
+  const work = Promise.resolve().then(build).catch(() => "");
+  return withTimeBox(Math.max(1, remainingMs - POINTER_BUDGET_MARGIN_MS), work, "");
+}
+
+/**
+ * Assets-mode Soul-context injection (Task 6). The bound native session is looked
+ * up from the snapshot and never written here — binding creation stays with the
+ * writer/scheduler. On SessionStart this is not strictly read-only on disk: it may
+ * create the local `.37soul/handoffs/` directory and add `.37soul/` to
+ * `.git/info/exclude`; both are best-effort local filesystem work. The context is
+ * rendered by the shared selector, delivered to stdout, and only then is the
+ * `injected` receipt recorded through the writer.
  * A missing binding, an empty render, or a missing writer never fails the session.
  *
  * Task 7 trust gate: Codex hooks execute only after the user trusts them, and no
@@ -358,18 +402,15 @@ async function injectSoulContext(
     try{const verified=selectContext({...ownerContextInput(current,latest.soul_uid,latest,taskHint),budgetBytes:Math.max(128,contextBudgetBytes)},{identityBudgetBytes:2048});if(contextDigest(verified.rendered_text)!==digest)return false;}
     catch{return false;}
     budget.check();
-    // SessionStart points at the repo's work handoff file with one line. This is
-    // local filesystem work only: no network, no git subprocess, no budget gate,
-    // and any failure leaves the soul context delivered below untouched.
+    // SessionStart points at the repo's work handoff file with one line. The
+    // pointer is optional; the soul context is not. Skip it when the shared
+    // budget is nearly spent and time-box the local filesystem work, so a slow
+    // disk cannot consume the deadline that delivery below still needs. No
+    // network, no git subprocess, and any failure leaves delivery untouched.
     let workPointer = "";
     if (outputEvent === "SessionStart" && cwd) {
       try {
-        const repoRoot = findRepoRoot(cwd);
-        if (isWorkHandoffRepo(repoRoot)) {
-          await ensureHandoffDir(repoRoot);
-          await ensureHandoffExclude(repoRoot);
-          workPointer = renderPointer(await statHandoff(repoRoot, latest.soul_uid));
-        }
+        workPointer = await renderSessionStartPointer(cwd, latest.soul_uid, budget.remaining());
       } catch {
         workPointer = "";
       }

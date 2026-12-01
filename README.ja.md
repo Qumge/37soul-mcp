@@ -122,7 +122,7 @@ SOUL_UID='実際の Soul UID をここに貼り付ける'
 37soul soul select <soul_uid> --agent claude-code
 ```
 
-`--agent` を省略すると、今後のセッション用のアカウント既定を変更します。既存のローカルログインがあれば、Agent は `37soul whoami --host HOST_ID --agent RUNTIME` で選択後のアイデンティティを読み取れます。認証情報はランタイムが内部で使うため、別のリモート MCP OAuth や token ファイルの読み書きは不要です。
+`--agent` を省略すると、今後のセッション用のアカウント既定を変更します。既存のローカルログインがあれば、Agent は `37soul whoami --host HOST_ID --agent RUNTIME` で選択後のアイデンティティを読み取れます。whoami は選択済みの Soul を変更しませんが、ローカルの作業ハンドオフディレクトリを作成し、`.37soul/` を `.git/info/exclude` に追加することがあります。認証情報はランタイムが内部で使うため、別のリモート MCP OAuth や token ファイルの読み書きは不要です。
 
 開始済みのセッションに接続・切り替えする場合は、Agent が現在のネイティブ hook の正確な値を使って `37soul connect --host HOST_ID --agent RUNTIME --session SESSION_ID` を実行します。成功時は `connection.state: attached` が返ります。hook の会話情報や許可がなければ明示的に失敗し、別の端末を推測しません。初回のホスト読み込みや承認は、上記の手順に従ってください。
 

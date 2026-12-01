@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp, mkdir, writeFile, rm, chmod} from 'node:fs/promises';
+import {mkdtemp, mkdir, writeFile, rm, chmod, stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {openStore} from '../dist/local/store.js';
 import {startWriter} from '../dist/local/writer.js';
-import {runHookCommand} from '../dist/hook.js';
+import {
+  runHookCommand, renderSessionStartPointer, withTimeBox, POINTER_BUDGET_MARGIN_MS,
+} from '../dist/hook.js';
 import '../dist/extraction/scheduler.js';
 import '../dist/sync/client.js';
 
@@ -86,6 +88,35 @@ test('a repo without .git still gets a pointer and does not crash', async t => {
   const result = await sessionStart(home, project);
   assert.equal(result.code, 0);
   assert.match(result.context, /37Soul work handoff/);
+});
+
+test('the pointer is skipped when the remaining budget is below the margin', async t => {
+  const {project} = await fixture(t);
+  const pointer = await renderSessionStartPointer(project, 'one', POINTER_BUDGET_MARGIN_MS - 1);
+  assert.equal(pointer, '');
+  await assert.rejects(stat(path.join(project, '.37soul')), {code: 'ENOENT'});
+});
+
+test('the pointer is built and creates the directory when the budget allows it', async t => {
+  const {project} = await fixture(t);
+  const pointer = await renderSessionStartPointer(project, 'one', 5000);
+  assert.match(pointer, /\[37Soul work handoff\]/);
+  assert.match(pointer, /not created yet/);
+  assert.equal((await stat(path.join(project, '.37soul', 'handoffs'))).mode & 0o777, 0o700);
+});
+
+test('the pointer work is time-boxed and never outlives its slice of the budget', async () => {
+  assert.equal(await withTimeBox(5, new Promise(() => {}), 'fallback'), 'fallback');
+  assert.equal(await withTimeBox(1000, Promise.resolve('done'), 'fallback'), 'done');
+  assert.equal(
+    await renderSessionStartPointer('unused-cwd', 'one', POINTER_BUDGET_MARGIN_MS + 20, async () => await new Promise(() => {})),
+    '',
+  );
+});
+
+test('a throwing pointer build is swallowed and keeps the pointer empty', async t => {
+  const {project} = await fixture(t);
+  assert.equal(await renderSessionStartPointer(project, 'one', 5000, async () => { throw new Error('boom'); }), '');
 });
 
 test('a read-only repo cannot fail the session', async t => {
