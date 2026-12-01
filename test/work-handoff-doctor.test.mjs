@@ -38,6 +38,19 @@ test('doctor enumerates handoff files, names, stale and orphans', async t => {
     assert.match(check.detail, /Sophia/);
     assert.match(check.detail, /orphan/);
     assert.match(check.detail, /stale/);
+
+    const sub = path.join(repo, 'sub');
+    await mkdir(sub, {recursive: true});
+    const nested = await runDoctor({
+      home, apiBase: 'https://37soul.com', fetch: async () => { throw new Error('no network'); },
+      runCommand: async () => ({code: 0, stdout: '', stderr: ''}), nodePath: process.execPath,
+      cliScriptPath: '/unused', inspectRuntime: async () => ({ok: false, detail: 'fixture'}), lang: 'en', cwd: sub,
+    });
+    const nestedCheck = nested.checks.find(c => c.name === 'work handoff');
+    assert.ok(nestedCheck);
+    assert.match(nestedCheck.detail, /Sophia/, 'doctor must walk up from a subdirectory to the repo root');
+    assert.doesNotMatch(nestedCheck.detail, /none yet/);
+    assert.doesNotMatch(nestedCheck.detail, /not a git repository/);
   } finally {
     await rm(home, {recursive: true, force: true});
   }

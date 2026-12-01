@@ -16,7 +16,7 @@ import { readCredentials, selectCredentials } from "./agentd/credentials.js";
 import { detectLang, messages, type Lang } from "./i18n.js";
 import { openStore } from "./local/store.js";
 import { excludeStatus } from "./local/git-exclude.js";
-import { listHandoffs } from "./local/work-handoff.js";
+import { findRepoRoot, listHandoffs } from "./local/work-handoff.js";
 import { inspectRuntime, type RuntimeHealth } from "./runtime-health.js";
 
 export interface DoctorDeps {
@@ -130,7 +130,8 @@ export async function runDoctor(deps: DoctorDeps): Promise<{ checks: DoctorCheck
     finally{await store.close();}
   }
 
-  const repoRoot = deps.cwd ?? process.cwd();
+  // Match hook.ts / cli.ts: a subdirectory of a repo still means that repo.
+  const repoRoot = findRepoRoot(deps.cwd ?? process.cwd());
   const handoffs = await listHandoffs(repoRoot, new Date());
   const names = new Map<string, string>();
   if (localProfile) {
