@@ -9,7 +9,7 @@
  * without `.git`, or a read-only checkout never breaks the calling command.
  */
 import { statSync } from "node:fs";
-import { chmod, mkdir, open, stat, type FileHandle } from "node:fs/promises";
+import { chmod, mkdir, open, readdir, stat, type FileHandle } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -257,4 +257,35 @@ export async function ensureHandoffDir(repoRoot: string): Promise<void> {
 
 function missingStat(file: string): HandoffStat {
   return { path: file, exists: false, updated_at: null, stale: false };
+}
+
+/**
+ * Enumerate `<repo>/.37soul/handoffs/*.md` for `37soul doctor`: a manual
+ * diagnostic, not a hot path. A missing directory returns an empty list, and a
+ * file that vanishes between `readdir` and `stat` is simply skipped.
+ */
+export async function listHandoffs(
+  repoRoot: string,
+  now: Date = new Date(),
+): Promise<Array<HandoffStat & { soul_uid: string; size: number }>> {
+  const dir = path.join(repoRoot, HANDOFF_DIR);
+  let names: string[];
+  try {
+    names = await readdir(dir);
+  } catch {
+    return [];
+  }
+  const result: Array<HandoffStat & { soul_uid: string; size: number }> = [];
+  for (const name of names.filter((n) => n.endsWith(".md"))) {
+    try {
+      const soulUid = name.slice(0, -3);
+      const s = await statHandoff(repoRoot, soulUid, now);
+      if (!s.exists) continue;
+      const size = (await stat(handoffPath(repoRoot, soulUid))).size;
+      result.push({ ...s, soul_uid: soulUid, size });
+    } catch {
+      // A file that vanished between readdir and stat is simply skipped.
+    }
+  }
+  return result;
 }

@@ -15,6 +15,8 @@ import { sameServerIssuer } from "./agentd/server-identity.js";
 import { readCredentials, selectCredentials } from "./agentd/credentials.js";
 import { detectLang, messages, type Lang } from "./i18n.js";
 import { openStore } from "./local/store.js";
+import { excludeStatus } from "./local/git-exclude.js";
+import { listHandoffs } from "./local/work-handoff.js";
 import { inspectRuntime, type RuntimeHealth } from "./runtime-health.js";
 
 export interface DoctorDeps {
@@ -30,6 +32,8 @@ export interface DoctorDeps {
   lang?: Lang;
   inspectRuntime?: (root: string) => Promise<RuntimeHealth>;
   runtimeWaitMs?: number;
+  /** The repo whose work handoff files are listed; defaults to process.cwd(). */
+  cwd?: string;
 }
 
 export interface DoctorCheck {
@@ -125,6 +129,36 @@ export async function runDoctor(deps: DoctorDeps): Promise<{ checks: DoctorCheck
     }catch{checks.push({name:"memory resources",ok:true,detail:"resource accounting unavailable; existing local data is preserved"});}
     finally{await store.close();}
   }
+
+  const repoRoot = deps.cwd ?? process.cwd();
+  const handoffs = await listHandoffs(repoRoot, new Date());
+  const names = new Map<string, string>();
+  if (localProfile) {
+    try {
+      const store = await openStore(root, localProfile.profile_id, { deviceId: "doctor-read-only" });
+      try {
+        const snap = await store.read();
+        for (const soul of Object.values(snap.souls)) names.set(soul.soul_uid, soul.identity.name);
+      } finally {
+        await store.close();
+      }
+    } catch {
+      // Soul names are only a label; an unreadable store leaves every entry an orphan.
+    }
+  }
+  const git = await excludeStatus(repoRoot);
+  const gitText = git.path === null ? "not a git repository" : git.excluded ? ".37soul/ excluded" : ".37soul/ NOT excluded";
+  checks.push({
+    name: "work handoff",
+    ok: true,
+    detail: handoffs.length === 0
+      ? `none yet · ${gitText}`
+      : handoffs.map(h => {
+          const label = names.get(h.soul_uid) ?? "orphan";
+          const stale = h.stale ? " · stale" : "";
+          return `${label} (${h.soul_uid}) — ${h.size} B · ${h.updated_at}${stale}`;
+        }).join("; ") + ` · ${gitText}`,
+  });
 
   // Iterate over every *installed* agent (from the manifest), not over tokens:
   // anonymous-first install has no tokens, but the hook/plugin state must still be
