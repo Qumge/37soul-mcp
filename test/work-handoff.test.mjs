@@ -67,6 +67,21 @@ test('readHandoff caps at 2 KB, keeps valid UTF-8, and marks truncation', async 
   assert.ok(!content.content.includes('�'));
 });
 
+test('readHandoff keeps the 2 KB cap for invalid UTF-8 input', async t => {
+  const project = await repo(t, {handoff: Buffer.alloc(2048, 0xff)});
+  const exact = await readHandoff(project, 'soul-1');
+  assert.ok(exact !== null);
+  assert.ok(Buffer.byteLength(exact.content) <= 2048);
+
+  const file = path.join(project, '.37soul', 'handoffs', 'soul-1.md');
+  await writeFile(file, Buffer.alloc(4096, 0xff));
+  const oversized = await readHandoff(project, 'soul-1');
+  assert.ok(oversized !== null);
+  assert.equal(oversized.truncated, true);
+  assert.ok(Buffer.byteLength(oversized.content) <= 2048);
+  assert.ok(oversized.content.endsWith('… (truncated)'));
+});
+
 test('readHandoff returns null for an unreadable file', async t => {
   if (typeof process.getuid === 'function' && process.getuid() === 0) return t.skip('root can read anything');
   const project = await repo(t, {handoff: '# Work handoff\n'});

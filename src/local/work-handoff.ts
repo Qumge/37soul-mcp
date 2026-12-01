@@ -9,7 +9,7 @@
  * without `.git`, or a read-only checkout never breaks the calling command.
  */
 import { statSync } from "node:fs";
-import { chmod, mkdir, open, stat } from "node:fs/promises";
+import { chmod, mkdir, open, stat, type FileHandle } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -106,8 +106,10 @@ export async function statHandoff(
 /**
  * Read at most HANDOFF_MAX_BYTES + 1 bytes. An oversized file is cut at a
  * complete UTF-8 boundary with the marker appended, so the returned content
- * never exceeds HANDOFF_MAX_BYTES and never splits a code point. Any read
- * failure (missing, permission, I/O) returns null instead of rejecting.
+ * never exceeds HANDOFF_MAX_BYTES and never splits a code point. The cap is
+ * enforced on the decoded string, not just the raw bytes: invalid input bytes
+ * decode to U+FFFD (three bytes each), which would otherwise blow past 2048.
+ * Any read failure (missing, permission, I/O) returns null instead of rejecting.
  */
 export async function readHandoff(
   repoRoot: string,
@@ -119,20 +121,25 @@ export async function readHandoff(
     const handle = await open(file, "r");
     try {
       const stats = await handle.stat();
-      const buffer = Buffer.alloc(HANDOFF_MAX_BYTES + 1);
-      const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+      const { buffer, bytesRead } = await readProbe(handle);
       const base = {
         path: file,
         exists: true as const,
         updated_at: stats.mtime.toISOString(),
         stale: now.getTime() - stats.mtimeMs > STALE_AFTER_MS,
       };
+      const budget = HANDOFF_MAX_BYTES - Buffer.byteLength(MARKER);
       if (bytesRead <= HANDOFF_MAX_BYTES) {
-        return { ...base, content: buffer.subarray(0, bytesRead).toString("utf8"), truncated: false };
+        const decoded = completeUtf8Prefix(buffer.subarray(0, bytesRead));
+        if (Buffer.byteLength(decoded) <= HANDOFF_MAX_BYTES) {
+          return { ...base, content: decoded, truncated: false };
+        }
+        // Invalid input bytes expanded while decoding; the full file text does
+        // not fit the cap, so render the largest complete prefix that does.
+        return { ...base, content: `${clipDecoded(decoded, budget)}${MARKER}`, truncated: true };
       }
-      const cut = HANDOFF_MAX_BYTES - Buffer.byteLength(MARKER);
-      const kept = completeUtf8Prefix(buffer.subarray(0, cut));
-      return { ...base, content: `${kept}${MARKER}`, truncated: true };
+      const decoded = completeUtf8Prefix(buffer.subarray(0, budget));
+      return { ...base, content: `${clipDecoded(decoded, budget)}${MARKER}`, truncated: true };
     } finally {
       await handle.close();
     }
@@ -141,9 +148,32 @@ export async function readHandoff(
   }
 }
 
+/** Fill a HANDOFF_MAX_BYTES + 1 probe, looping because one read may be short. */
+async function readProbe(handle: FileHandle): Promise<{ buffer: Buffer; bytesRead: number }> {
+  const buffer = Buffer.alloc(HANDOFF_MAX_BYTES + 1);
+  let bytesRead = 0;
+  while (bytesRead < buffer.length) {
+    const { bytesRead: filled } = await handle.read(
+      buffer,
+      bytesRead,
+      buffer.length - bytesRead,
+      bytesRead,
+    );
+    if (filled === 0) break;
+    bytesRead += filled;
+  }
+  return { buffer, bytesRead };
+}
+
 /** Decode a byte prefix, dropping a trailing incomplete UTF-8 code point. */
 function completeUtf8Prefix(bytes: Buffer): string {
   return new StringDecoder("utf8").write(bytes);
+}
+
+/** Clip a decoded string to maxBytes of UTF-8 without splitting a code point. */
+function clipDecoded(text: string, maxBytes: number): string {
+  if (Buffer.byteLength(text) <= maxBytes) return text;
+  return completeUtf8Prefix(Buffer.from(text, "utf8").subarray(0, Math.max(0, maxBytes)));
 }
 
 /** Clip to maxBytes at a code-point boundary, marking the cut with an ellipsis. */
