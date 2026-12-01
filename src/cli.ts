@@ -6,7 +6,7 @@ import {configureCloudSelectionHttp} from './local/cloud-selection.js';
 import {sessionSourceBoundary} from './agentd/source-index.js';
 import {readLocalIdentity,prepareLocalIdentity} from './local/agent-connect.js';
 import {compactConnectionIdentity,localReadCapabilities} from './local/compact-identity.js';
-import {ensureHandoffDir,findRepoRoot,handoffPath,isWorkHandoffRepo,readHandoff,workHandoffPayload} from './local/work-handoff.js';
+import {ensureHandoffDir,findRepoRoot,handoffPath,isWorkHandoffRepo,readHandoff,renderHandoffText,workHandoffPayload} from './local/work-handoff.js';
 import {ensureHandoffExclude} from './local/git-exclude.js';
 import {readAvatarFile} from './local/avatars.js';
 import {socialCommand} from './local/social.js';
@@ -902,7 +902,18 @@ async function currentContextCommand(root: string, rest: string[], io: CliIO): P
     const reads=localReadCapabilities(snap.souls[binding.soul_uid]?.legacy_host_id,binding.runtime_kind);
     const readHint=reads?"\n[Local reads for this Soul]\n"+JSON.stringify(reads):"";
     const bundle = selectContext({...input, budgetBytes: 4096-Buffer.byteLength(readHint,"utf8")}, {identityBudgetBytes: 2048});
-    io.stdout(bundle.rendered_text + readHint + "\n"); return 0;
+    let handoffText = "";
+    try {
+      const repoRoot = findRepoRoot(process.cwd());
+      if (isWorkHandoffRepo(repoRoot)) {
+        await ensureHandoffDir(repoRoot);
+        await ensureHandoffExclude(repoRoot);
+        handoffText = renderHandoffText(repoRoot, binding.soul_uid, await readHandoff(repoRoot, binding.soul_uid));
+      }
+    } catch {
+      handoffText = "";
+    }
+    io.stdout(bundle.rendered_text + readHint + (handoffText ? `\n\n${handoffText}` : "") + "\n"); return 0;
   } catch (error) {io.stderr(error instanceof StoreError ? error.message + "\n" : "Could not read this session's local Soul context.\n"); return 1;}
   finally {await store.close();}
 }
