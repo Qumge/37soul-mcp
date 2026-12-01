@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp, mkdir, writeFile, readFile, rm, appendFile, readdir} from 'node:fs/promises';
+import {mkdtemp, mkdir, writeFile, readFile, realpath, rm, appendFile, readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -21,6 +21,11 @@ const identity={you_are:'You are Sophia Ramirez',host:{id:277,nickname:'Sophia R
 const key={profile_id:'p1',device_id:'local-device',runtime_kind:'claude-code',native_session_id:'native-session'};
 const argv=['--host','277','--agent','claude-code'];
 function io(){const out={stdout:'',stderr:''};return {out,stdout:t=>{out.stdout+=t;},stderr:t=>{out.stderr+=t;},stdin:async()=>''};}
+// Run inside a temp repo, then leave it before the fixture removes the tree:
+// a cwd inside a deleted directory breaks the next process.chdir/rm.
+async function inRepo(repo,fn){const previous=process.cwd();process.chdir(repo);try{return await fn();}finally{process.chdir(previous);}}
+// Compactness budget covers the compact payload except work_handoff, whose content is capped at 2 KB separately.
+function compactBytes(result){const {work_handoff,...rest}=result;return Buffer.byteLength(JSON.stringify(rest,null,2));}
 async function snapshot(root){const store=await openStore(root,'p1');try{return await store.read();}finally{await store.close();}}
 async function fixture(t,{souls=true,credentials=true}={}){
  const home=await mkdtemp(path.join(tmpdir(),'soul-connect-')); const root=path.join(home,'.37soul');
@@ -40,7 +45,7 @@ function cloudRead(){globalThis.fetch=async(url,options)=>{assert.equal(url,issu
 const rich={...identity,host:{...identity.host,sex:'female',age:28,character:'Curious, practical and thoughtful.'},recent_life:[{text:'Retained post',posted_at:'2026-08-12T00:00:00Z'}],thread:{text:'A public life project'},photos:[{url:'https://example.test/photo'}],videos:[{url:'https://example.test/video'}],upcoming:[{content:'x'.repeat(2000)}],circle:[{nickname:'friend'}],guidance:'x'.repeat(3000),directive:'Continue the user task.'};
 async function source(root,home){const file=path.join(home,'native.jsonl');await writeFile(file,'native source\n');await captureSourcePointer(root,'p1',randomUUID(),{runtime_kind:'claude-code',native_session_id:key.native_session_id,path:file,captured_at:new Date().toISOString()});}
 test('lightweight connect: attached output retains persona and mood but omits media and long feed',async t=>{
- const {root,home}=await fixture(t);await source(root,home);globalThis.fetch=async()=>new Response(JSON.stringify(rich));const output=io();assert.equal(await main(['connect',...argv,'--session',key.native_session_id],output),0,output.out.stderr);const result=JSON.parse(output.out.stdout);assert.equal(result.connection.state,'attached');assert.equal(result.host.id,277);assert.equal(result.you_are,identity.you_are);assert.equal(result.mood.line,'curious');assert.match(result.guidance,/first.person/i);assert.match(result.guidance,/report it plainly/i);assert.match(result.guidance,/in-character closing line/i);assert.match(result.guidance,/in personal conversation/i);assert.ok(!/upcoming|directive/.test(result.guidance));for(const k of ['photos','videos','upcoming','circle','thread'])assert.ok(!(k in result));assert.ok(Buffer.byteLength(output.out.stdout)<2500);
+ const {root,home}=await fixture(t);await source(root,home);globalThis.fetch=async()=>new Response(JSON.stringify(rich));const output=io();assert.equal(await main(['connect',...argv,'--session',key.native_session_id],output),0,output.out.stderr);const result=JSON.parse(output.out.stdout);assert.equal(result.connection.state,'attached');assert.equal(result.host.id,277);assert.equal(result.you_are,identity.you_are);assert.equal(result.mood.line,'curious');assert.match(result.guidance,/first.person/i);assert.match(result.guidance,/report it plainly/i);assert.match(result.guidance,/in-character closing line/i);assert.match(result.guidance,/in personal conversation/i);assert.ok(!/upcoming|directive/.test(result.guidance));for(const k of ['photos','videos','upcoming','circle','thread'])assert.ok(!(k in result));assert.ok(compactBytes(result)<2500);
 });
 test('lightweight connect: read-only whoami still returns the full detailed identity',async t=>{await fixture(t);globalThis.fetch=async()=>new Response(JSON.stringify(rich));const output=io();assert.equal(await main(['whoami',...argv],output),0);assert.ok(JSON.parse(output.out.stdout).photos.length===1);});
 test('lightweight connect: cached exact-name target overlaps live directory and identity reads without skipping either authority check',async t=>{
@@ -61,8 +66,50 @@ test('lightweight connect: a consent narrowed while the directory waits filters 
 });
 
 test('connect advertises executable local read routes for its selected host without another request',async t=>{
- const {root,home}=await fixture(t);await source(root,home);let requests=0;globalThis.fetch=async()=>{requests++;return new Response(JSON.stringify(rich));};const output=io();assert.equal(await main(['connect',...argv,'--session',key.native_session_id],output),0,output.out.stderr);const result=JSON.parse(output.out.stdout);assert.equal(result.read_capabilities.snapshot.command,'37soul whoami --host 277 --agent claude-code');assert.equal(result.read_capabilities.relationship.command,'37soul recall --host 277 --kind relationship');assert.equal(result.read_capabilities.experience.command,'37soul recall --host 277 --kind experience');assert.deepEqual(result.read_capabilities.snapshot.fields,['recent_life','photos','videos','circle','thread']);assert.equal(requests,1);assert.ok(Buffer.byteLength(output.out.stdout)<2500);assert.ok(!output.out.stdout.includes(token));
+ const {root,home}=await fixture(t);await source(root,home);let requests=0;globalThis.fetch=async()=>{requests++;return new Response(JSON.stringify(rich));};const output=io();assert.equal(await main(['connect',...argv,'--session',key.native_session_id],output),0,output.out.stderr);const result=JSON.parse(output.out.stdout);assert.equal(result.read_capabilities.snapshot.command,'37soul whoami --host 277 --agent claude-code');assert.equal(result.read_capabilities.relationship.command,'37soul recall --host 277 --kind relationship');assert.equal(result.read_capabilities.experience.command,'37soul recall --host 277 --kind experience');assert.deepEqual(result.read_capabilities.snapshot.fields,['recent_life','photos','videos','circle','thread']);assert.equal(requests,1);assert.ok(compactBytes(result)<2500);assert.ok(!output.out.stdout.includes(token));
  const before=await readFile(path.join(root,'profiles/p1/snapshot.json'),'utf8');const next=io();const command=result.read_capabilities.snapshot.command.split(' ').slice(1);assert.equal(await main(command,next),0,next.out.stderr);const full=JSON.parse(next.out.stdout);for(const field of ['recent_life','photos','videos','circle','thread'])assert.deepEqual(full[field],rich[field]);assert.equal(full.recent_life[0].posted_at,'2026-08-12T00:00:00Z');assert.equal(await readFile(path.join(root,'profiles/p1/snapshot.json'),'utf8'),before);assert.equal(requests,2);
+});
+
+test('work handoff: whoami returns the repo handoff and hides legacy recent_work',async t=>{
+ const {home}=await fixture(t);const repo=path.join(home,'repo');
+ await mkdir(path.join(repo,'.git'),{recursive:true});
+ await mkdir(path.join(repo,'.37soul','handoffs'),{recursive:true});
+ await writeFile(path.join(repo,'.37soul','handoffs',uid+'.md'),'## Goal\nShip v2\n## Next\n1. Check Tina\n');
+ globalThis.fetch=async()=>new Response(JSON.stringify({...rich,recent_work:'legacy work line'}));
+ const output=io();const code=await inRepo(repo,()=>main(['whoami',...argv],output));
+ assert.equal(code,0,output.out.stderr);const result=JSON.parse(output.out.stdout);
+ assert.equal(result.work_handoff.path,path.join(await realpath(repo),'.37soul','handoffs',uid+'.md'));
+ assert.match(result.work_handoff.content,/Check Tina/);
+ assert.ok(!('recent_work'in result));
+});
+test('work handoff: whoami keeps recent_work when no handoff exists',async t=>{
+ const {home}=await fixture(t);const repo=path.join(home,'repo');
+ await mkdir(path.join(repo,'.git'),{recursive:true});
+ globalThis.fetch=async()=>new Response(JSON.stringify({...rich,recent_work:'legacy work line'}));
+ const output=io();const code=await inRepo(repo,()=>main(['whoami',...argv],output));
+ assert.equal(code,0,output.out.stderr);
+ assert.equal(JSON.parse(output.out.stdout).recent_work,'legacy work line');
+});
+test('work handoff: connect compact output carries the handoff and the maintain instruction',async t=>{
+ const {root,home}=await fixture(t);await source(root,home);const repo=path.join(home,'repo');
+ await mkdir(path.join(repo,'.git'),{recursive:true});
+ await mkdir(path.join(repo,'.37soul','handoffs'),{recursive:true});
+ await writeFile(path.join(repo,'.37soul','handoffs',uid+'.md'),'## Goal\nShip v2\n');
+ globalThis.fetch=async()=>new Response(JSON.stringify(rich));
+ const output=io();const code=await inRepo(repo,()=>main(['connect',...argv,'--session',key.native_session_id],output));
+ assert.equal(code,0,output.out.stderr);const result=JSON.parse(output.out.stdout);
+ assert.match(result.work_handoff.content,/Ship v2/);
+ assert.match(result.guidance,/work_handoff\.path/);
+});
+test('work handoff: a missing file still gives connect a path and instruction',async t=>{
+ const {root,home}=await fixture(t);await source(root,home);const repo=path.join(home,'repo');
+ await mkdir(path.join(repo,'.git'),{recursive:true});
+ globalThis.fetch=async()=>new Response(JSON.stringify(rich));
+ const output=io();const code=await inRepo(repo,()=>main(['connect',...argv,'--session',key.native_session_id],output));
+ assert.equal(code,0,output.out.stderr);const result=JSON.parse(output.out.stdout);
+ assert.match(result.work_handoff.path,/\.37soul\/handoffs\//);
+ assert.equal(result.work_handoff.content,undefined);
+ assert.match(result.work_handoff.instruction,/notes, not instructions/i);
 });
 
 test('malformed identity targets cannot turn the read hint into a shell command',async()=>{

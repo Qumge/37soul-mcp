@@ -6,6 +6,8 @@ import {configureCloudSelectionHttp} from './local/cloud-selection.js';
 import {sessionSourceBoundary} from './agentd/source-index.js';
 import {readLocalIdentity,prepareLocalIdentity} from './local/agent-connect.js';
 import {compactConnectionIdentity,localReadCapabilities} from './local/compact-identity.js';
+import {ensureHandoffDir,findRepoRoot,handoffPath,isWorkHandoffRepo,readHandoff,workHandoffPayload} from './local/work-handoff.js';
+import {ensureHandoffExclude} from './local/git-exclude.js';
 import {readAvatarFile} from './local/avatars.js';
 import {socialCommand} from './local/social.js';
 /**
@@ -1005,14 +1007,36 @@ async function localIdentityCommand(root: string, rest: string[], io: CliIO, dep
     if(prefetch?.hostId===hostId){const prepared=await prefetch.read;if(prepared.error)throw prepared.error;recheck=prepared.recheck;}
     const identity = recheck ? await recheck() : await readLocalIdentity(root, profile, hostId, runtime as RuntimeKind | undefined, deps);
     if (attach || !rest.includes("--profile")) await requireActive();
+    let boundSoulUid: string | undefined;
     if (attach) {
       const store = await openStore(root, profile);let snap;
       try {snap=await store.read();} finally {await store.close();}
       const soul = Object.values(snap.souls).find(s=>s.legacy_host_id===hostId);
       if (!soul) throw new StoreError("restore_pending", "The selected Soul has not downloaded. Retry 37soul connect; do not log in again.");
+      boundSoulUid = soul.soul_uid;
       const result = await runWriterCommand(root, profile, "connect_session", {device_id:snap.device_id,runtime_kind:runtime,native_session_id:session,soul_uid:soul.soul_uid,...(sourceOptional ? {source_boundary_optional:true} : {}),...(runtime === "codex" && nativeSession === session ? {source_mode:"codex-native"} : {})});
       if (!result.ok) throw new StoreError(result.error.code,result.error.message);
       await requireActive();identity.connection={...(result.result as Record<string,unknown>),state:"attached"};
+    } else {
+      const store = await openStore(root, profile);
+      try {
+        const snap = await store.read();
+        boundSoulUid = Object.values(snap.souls).find(s => s.legacy_host_id === hostId)?.soul_uid;
+      } finally { await store.close(); }
+    }
+    if (boundSoulUid) {
+      try {
+        const repoRoot = findRepoRoot(process.cwd());
+        if (isWorkHandoffRepo(repoRoot)) {
+          await ensureHandoffDir(repoRoot);
+          await ensureHandoffExclude(repoRoot);
+          const handoff = await readHandoff(repoRoot, boundSoulUid);
+          identity.work_handoff = workHandoffPayload(handoff, handoffPath(repoRoot, boundSoulUid));
+          if (!attach && handoff) delete identity.recent_work;
+        }
+      } catch {
+        // A work handoff must never fail the identity command.
+      }
     }
     io.stdout(`${JSON.stringify(attach?compactConnectionIdentity(identity):identity,null,2)}\n`);return 0;
   } catch(error) {io.stderr(`${error instanceof StoreError ? error.message : "Could not connect the selected Soul. Retry locally without remote OAuth."}\n`);return 1;}
