@@ -11,7 +11,8 @@
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { execFile } from "node:child_process";
+import { EXCLUDE_ENTRY, ensureExclude } from "../local/git-exclude.js";
+export { EXCLUDE_ENTRY, ensureExclude };
 
 export interface CachedBrief {
   text: string;
@@ -42,8 +43,6 @@ export interface BriefTarget {
   cwd?: string | null;
   head?: string | null;
 }
-
-const EXCLUDE_ENTRY = ".37soul/";
 
 export function cachePath(root: string, repoKey: string, branch?: string | null): string {
   const safe = (value: string) => value.replace(/[^A-Za-z0-9._-]+/g, "_");
@@ -132,33 +131,3 @@ export async function writeRepoBrief(
   }
 }
 
-export async function ensureExclude(
-  cwd: string,
-  runGit: BriefCacheOptions["runGit"] = defaultRunGit,
-): Promise<void> {
-  const result = await runGit(["rev-parse", "--git-path", "info/exclude"], cwd);
-  if (result.code !== 0) return; // 不是 git 仓库：没有 exclude 可维护
-
-  const excludePath = path.isAbsolute(result.stdout.trim()) ? result.stdout.trim() : path.join(cwd, result.stdout.trim());
-  let existing = "";
-  try {
-    existing = await readFile(excludePath, "utf8");
-  } catch {
-    existing = "";
-  }
-  const lines = existing.split("\n");
-  if (lines.some((line) => line.trim() === EXCLUDE_ENTRY)) return; // 已经有了，别写第二遍
-
-  const separator = existing === "" || existing.endsWith("\n") ? "" : "\n";
-  await mkdir(path.dirname(excludePath), { recursive: true });
-  await writeFile(excludePath, `${existing}${separator}${EXCLUDE_ENTRY}\n`);
-}
-
-function defaultRunGit(args: string[], cwd: string): Promise<{ code: number; stdout: string; stderr: string }> {
-  return new Promise((resolve) => {
-    execFile("git", ["-C", cwd, ...args], { timeout: 5000 }, (error, stdout, stderr) => {
-      const code = error && typeof (error as { code?: unknown }).code === "number" ? (error as { code: number }).code : error ? 1 : 0;
-      resolve({ code, stdout: stdout ?? "", stderr: stderr ?? "" });
-    });
-  });
-}
