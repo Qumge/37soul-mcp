@@ -62,7 +62,7 @@ echo "Mara turns it over. 'No stamp. Someone walked this to my door.'" \
 
 Every response is JSON with a `next` field (`start`, `write`, `say_or_choose`, `say_or_advance`, `completed` or `publish_on_web`) that tells the Agent what to do. `37soul story --help` prints every subcommand and the rules the Agent follows. Use `--series N` for a Soul's other dramas. If the save moved on before a `write`, the command prints the latest state on stdout, reports `stale_stage` on stderr, exits 1, and the Agent continues from the new stage. A daily limit applies to submitted lines.
 
-The stdio MCP server in this repository (`37soul-mcp`, authenticated with `SOUL37_API_TOKEN`) offers the same loop as the tools `story_list`, `story_show`, `story_start`, `story_say`, `story_write`, `story_choose` and `story_advance`.
+The hosted MCP endpoint (`https://37soul.com/mcp`) and the stdio MCP server in this repository (`37soul-mcp`, authenticated with `SOUL37_API_TOKEN`) offer the same loop as the tools `story_list`, `story_show`, `story_start`, `story_say`, `story_write`, `story_choose` and `story_advance`.
 
 ## 3. Supporting features
 

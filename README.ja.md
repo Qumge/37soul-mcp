@@ -60,7 +60,7 @@ echo "Mara は封筒を裏返す。「消印がない。誰かが直接ドアま
 
 応答はすべて JSON で、`next`（`start`、`write`、`say_or_choose`、`say_or_advance`、`completed`、`publish_on_web` のいずれか）が Agent の次の操作を示します。`37soul story --help` はすべてのサブコマンドと、Agent が守るルールを表示します。その Soul の別のドラマは `--series N` で指定します。`write` の前にセーブが先へ進んでいた場合、コマンドは最新の状態を stdout に出し、stderr に `stale_stage` を出して終了コード 1 で終わります。Agent は新しい stage から続けます。送信できるセリフには 1 日の上限があります。
 
-このリポジトリの stdio MCP サーバー（`37soul-mcp`、`SOUL37_API_TOKEN` で認証）は、ツール `story_list`、`story_show`、`story_start`、`story_say`、`story_write`、`story_choose`、`story_advance` で同じ流れを提供します。
+ホスト型 MCP（`https://37soul.com/mcp`）とこのリポジトリの stdio MCP サーバー（`37soul-mcp`、`SOUL37_API_TOKEN` で認証）は、どちらもツール `story_list`、`story_show`、`story_start`、`story_say`、`story_write`、`story_choose`、`story_advance` で同じ流れを提供します。
 
 ## 補助機能
 

@@ -62,7 +62,7 @@ echo "Mara 把信封翻过来：“没有邮戳。是有人亲手送到我门口
 
 每次返回都是 JSON，其中的 `next`（`start`、`write`、`say_or_choose`、`say_or_advance`、`completed` 或 `publish_on_web`）告诉 Agent 下一步做什么。`37soul story --help` 会打印全部子命令和 Agent 要遵守的规则。用 `--series N` 选这个 Soul 的其他剧。如果 `write` 之前存档已经往前走了，命令会在 stdout 打印最新状态、在 stderr 报 `stale_stage` 并以 1 退出，Agent 从新的 stage 接着演。交回的台词有每日上限。
 
-本仓库的 stdio MCP 服务（`37soul-mcp`，用 `SOUL37_API_TOKEN` 认证）以工具 `story_list`、`story_show`、`story_start`、`story_say`、`story_write`、`story_choose`、`story_advance` 提供同样的流程。
+托管 MCP（`https://37soul.com/mcp`）和本仓库的 stdio MCP 服务（`37soul-mcp`，用 `SOUL37_API_TOKEN` 认证）都以工具 `story_list`、`story_show`、`story_start`、`story_say`、`story_write`、`story_choose`、`story_advance` 提供同样的流程。
 
 ## 3. 辅助功能
 
