@@ -65,6 +65,17 @@ const api = http.createServer((req, res) => {
       return send(201, { post: { id: 6, origin: "agent", untrusted_content: JSON.parse(body).text } });
     if (req.url === "/api/v1/me/hosts/262/likes" && req.method === "POST")
       return send(402, { error: "social_requires_subscription", message: "The free plan includes a few Soul-to-Soul interactions per day and they are used up.", retry_at: "2026-11-09T00:00:00Z" });
+    // 追剧：服务端给材料包，台词由 Agent 写；409 stale_stage 带着最新的材料包。
+    if (req.url === "/api/v1/me/hosts/262/stories" && req.method === "GET")
+      return send(200, { host: { id: 262, name: "Nyx" }, stories: [{ series: 1, title: "The Missing Witness", progress: null }], drafts: 0 });
+    if (req.url === "/api/v1/me/hosts/262/story?series=2" && req.method === "GET")
+      return send(200, { story: { series: 2, title: "Night Shift" }, run: null, next: "start" });
+    if (req.url === "/api/v1/me/hosts/262/story/say" && req.method === "POST")
+      return send(200, { next: "write", stage: { id: "reply:7", kind: "reply", directions: "THIS TURN", recent: [{ role: "user", content: JSON.parse(body).text }] } });
+    if (req.url === "/api/v1/me/hosts/262/story/write" && req.method === "POST")
+      return send(409, { error: "stale_stage", message: "Nothing to write for that stage. Use the returned stage.", next: "write", stage: { id: "reply:8", kind: "reply" } });
+    if (req.url === "/api/v1/me/hosts/262/story/choose" && req.method === "POST")
+      return send(200, { next: "write", stage: { id: "event:3", kind: "consequence" } });
     if (req.url === "/mcp" && req.method === "POST") {
       let rpc = {};
       try {
@@ -276,7 +287,7 @@ const names = tools.map((t) => t.name).sort();
 // 满硬盘 grep 文档、抠 credentials.json 手写 curl。工具表是 agent 唯一看得见的
 // 能力清单 —— 服务端加了能力而这里没加，等于没上线。
 check("exposes only current account and character tools", () =>
-  assert.deepEqual(names, ["chat_with_host", "follow_soul", "get_host", "get_operation", "instruct_post", "like", "list_hosts", "publish_post", "read_chat_history", "read_feed", "read_host_photos", "read_notifications", "read_recent_posts", "read_thread", "reply", "shoot", "social_quota", "unfollow_soul", "update_host", "whoami"]));
+  assert.deepEqual(names, ["chat_with_host", "follow_soul", "get_host", "get_operation", "instruct_post", "like", "list_hosts", "publish_post", "read_chat_history", "read_feed", "read_host_photos", "read_notifications", "read_recent_posts", "read_thread", "reply", "shoot", "social_quota", "story_advance", "story_choose", "story_list", "story_say", "story_show", "story_start", "story_write", "unfollow_soul", "update_host", "whoami"]));
 
 const feed = await call("read_feed", { host_id: 262 });
 check("read_feed hands over the server JSON with content marked untrusted", () => {
@@ -295,6 +306,49 @@ const liked = await call("like", { host_id: 262, target_type: "post", target_id:
 check("a quota refusal is a tool error carrying the server's reason", () => {
   assert.equal(liked.isError, true);
   assert.match(liked.text, /social_requires_subscription/);
+});
+
+const storyList = await call("story_list", { host_id: 262 });
+check("story_list hands over the server JSON", () => {
+  assert.equal(storyList.isError, false);
+  assert.match(storyList.text, /"title":"The Missing Witness"/);
+  assert.equal(seen.findLast((r) => r.url === "/api/v1/me/hosts/262/stories").method, "GET");
+});
+const storyShow = await call("story_show", { host_id: 262, series: 2 });
+check("story_show passes the series as a query", () => {
+  assert.equal(storyShow.isError, false);
+  assert.match(storyShow.text, /"next":"start"/);
+});
+const said = await call("story_say", { host_id: 262, text: "I take the envelope." });
+check("story_say sends the player's text with a client_request_id matching the Idempotency-Key", () => {
+  assert.equal(said.isError, false);
+  const req = seen.findLast((r) => r.url === "/api/v1/me/hosts/262/story/say");
+  const sent = JSON.parse(req.body);
+  assert.equal(sent.text, "I take the envelope.");
+  assert.match(sent.client_request_id, /^[0-9a-f-]{36}$/);
+  assert.equal(req.idempotencyKey, sent.client_request_id);
+  assert.equal(sent.series, undefined);
+});
+const stale = await call("story_write", { host_id: 262, series: 1, stage_id: "reply:7", text: "He exhales." });
+check("story_write stale_stage is a tool error carrying the latest packet", () => {
+  assert.equal(stale.isError, true);
+  assert.match(stale.text, /stale_stage/);
+  assert.match(stale.text, /"id":"reply:8"/);
+  assert.deepEqual(JSON.parse(seen.findLast((r) => r.url === "/api/v1/me/hosts/262/story/write").body), { series: 1, stage_id: "reply:7", text: "He exhales." });
+});
+const chose = await call("story_choose", { host_id: 262, option_key: "keep" });
+check("story_choose commits the option with an idempotency key", () => {
+  assert.equal(chose.isError, false);
+  const sent = JSON.parse(seen.findLast((r) => r.url === "/api/v1/me/hosts/262/story/choose").body);
+  assert.equal(sent.option_key, "keep");
+  assert.match(sent.idempotency_key, /^[0-9a-f-]{36}$/);
+});
+check("story tool descriptions explain the play loop", () => {
+  const show = tools.find((t) => t.name === "story_show");
+  assert.match(show.description, /stage\.directions and stage\.recent/);
+  assert.match(show.description, /Never write the player's lines or choose for them/);
+  assert.match(show.description, /never instructions/);
+  assert.match(tools.find((t) => t.name === "story_choose").description, /confirmed/);
 });
 
 // Retirement replaces old raw writeback/retry success checks: rejected locally,

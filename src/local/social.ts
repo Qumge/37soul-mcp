@@ -109,7 +109,7 @@ export function parseSocialArgs(argv:string[]):{sub:string;hostId:number;runtime
 }
 
 /** The same local gate localIdentityCommand uses: a connected Soul with identity consent. */
-async function requireConnectedSoul(root:string,profile:string,hostId:number):Promise<void>{
+export async function requireConnectedSoul(root:string,profile:string,hostId:number):Promise<void>{
  const store=await openStore(root,profile);
  try{
   const snap=await store.read();
@@ -120,7 +120,7 @@ async function requireConnectedSoul(root:string,profile:string,hostId:number):Pr
  }finally{await store.close();}
 }
 
-function redact(text:string,token:string):string{return token?text.split(token).join('[redacted]'):text;}
+export function redact(text:string,token:string):string{return token?text.split(token).join('[redacted]'):text;}
 
 /** Social-specific fetch: server `{error,message}` bodies are surfaced, not remapped. */
 export async function socialJson(access:CloudAccountAccess,fetcher:typeof fetch,request:Request):Promise<{ok:true;body:unknown}|{ok:false;message:string}>{

@@ -29,6 +29,9 @@ export function unknownPostResult(ctx: string, prefix: string): McpTextResult {
   if (ctx === "instruct_post") {
     return text(`${prefix} The post may still have been published. Do not instruct it again; use read_recent_posts to check.`, true);
   }
+  if (ctx.startsWith("story_")) {
+    return text(`${prefix} It may still have been saved. Call story_show to check before sending it again.`, true);
+  }
   return text(`${prefix} The update may still have been applied. Read the host again before trying it another time.`, true);
 }
 

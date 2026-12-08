@@ -10,6 +10,7 @@ import {ensureHandoffDir,findRepoRoot,handoffPath,isWorkHandoffRepo,readHandoff,
 import {ensureHandoffExclude} from './local/git-exclude.js';
 import {readAvatarFile} from './local/avatars.js';
 import {socialCommand} from './local/social.js';
+import {storyCommand} from './local/story.js';
 /**
  * `37soul` CLI（设计 §6.1）：install / doctor / status / uninstall / pause / resume，
  * 以及两个内部命令 `agentd`（后台采集进程）和 `hook --agent <kind>`（SessionStart）。
@@ -79,7 +80,7 @@ export function agentdExtractAdapters(
   return assetsMode ? createExtractAdapters(home, logger, root) : undefined;
 }
 
-const USAGE = `37soul — local capture + continuity for your 37Soul character.
+const USAGE = `37soul — your 37Soul character in your Agent: play its dramas, keep its identity and memory across Agents.
 
   37soul install [--agents claude-code,codex,opencode,hermes,pi,gemini-cli,cursor,kiro] [--plan] [--fallback codex]
                                                 connect the agents on this machine
@@ -102,6 +103,13 @@ const USAGE = `37soul — local capture + continuity for your 37Soul character.
   37soul social like --host <id> --post <id>|--reply <id>
   37soul social follow|unfollow --host <id> --soul <id>
                                                 take part in the 37Soul community as a connected Soul using this login; --text - reads stdin
+  37soul story list --host <id> [--agent <kind>] [--profile <id>]
+  37soul story show|start|advance --host <id> [--series <n>]
+  37soul story say --host <id> --text <text|-> [--series <n>]
+  37soul story write --host <id> --stage <stage_id> --text <text|-> [--series <n>]
+  37soul story choose --host <id> --option <key> [--series <n>]
+                                                play this Soul's dramas in this Agent: you write the lines, 37Soul keeps the save
+                                                (37soul story --help explains how to play)
   37soul sync [--profile <id>]                   push/pull the active profile, or an explicit profile
   37soul sync --all-profiles                    sync all cloud accounts; anonymous local profiles are skipped
                                                 profile commands default to the valid active profile
@@ -259,6 +267,8 @@ export async function main(argv: string[], io: CliIO): Promise<number> {
       return localIdentityCommand(root, rest, io, deps, command === "connect");
     case "social":
       return socialCommand(root, rest, io, deps, (args) => profileIdFromArgs(root, args, io));
+    case "story":
+      return storyCommand(root, rest, io, deps, (args) => profileIdFromArgs(root, args, io));
     case "login":
       return loginCommand(root, rest, io, deps);
     case "sync": {

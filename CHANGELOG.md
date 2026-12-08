@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.23.0 (unreleased)
+
+### Added
+
+- `37soul story` lets the owner's Agent play the owner's own Soul in that Soul's published
+  dramas, using the account credential `37soul login` stored; no `SOUL37_API_TOKEN` and no
+  remote OAuth. Subcommands: `list`, `show`, `start`, `say`, `write`, `choose`, `advance`,
+  with `--host <id>` (required), `--series <n>` (default 1), `--agent`, `--profile`.
+  37Soul sends stage directions; the Agent writes the lines and submits them with
+  `write --stage <stage.id>`; choices and progress are saved on 37Soul in the same save as
+  the website. The Soul must be connected on this machine with identity consent (same gate
+  as `37soul social`). `--text -` reads stdin. `say`, `choose` and `advance` send a fresh
+  `client_request_id` / `idempotency_key` (also as `Idempotency-Key`). Server JSON prints
+  on stdout; refusals print as `<error>: <message>` on stderr and exit 1. A 409
+  `stale_stage` from `write` also prints the latest packet on stdout so the Agent can
+  continue from its stage. `37soul story` and `37soul story --help` print the usage and the
+  play rules for agents.
+- MCP tools `story_list`, `story_show`, `story_start`, `story_say`, `story_write`,
+  `story_choose`, `story_advance`, whose descriptions explain the play loop.
+- The `connect` hand-off adds `read_capabilities.story` (`37soul story --help`).
+
+### Changed
+
+- README (English, 简体中文, 日本語), `llms.txt` and `INSTALL_FOR_AGENTS.md` now lead with
+  37Soul as an interactive drama with characters and add "Play a drama in your Agent";
+  identity, memory, sync and social are described as supporting features.
+- `INSTALL_FOR_AGENTS.md` path B now matches the account-only login (`37soul hosts`, then
+  `37soul connect`), and its Codex row matches the hookless connect of runtime 0.17.0+.
+
 ## 0.22.0
 
 ### Added

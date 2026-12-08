@@ -18,7 +18,7 @@ startCommand:
       soul37HostId:
         type: string
         title: Host id (optional)
-        description: Bind this server to one of your characters, so whoami, remember, log_turn and shoot need no host_id. Find the id with list_hosts. Prefer the remote server at https://37soul.com/mcp if your client can take a URL — there you pick the character by signing in.
+        description: Bind this server to one of your characters, so whoami, shoot, the social tools and the story_* tools need no host_id. Find the id with list_hosts. Prefer the remote server at https://37soul.com/mcp if your client can take a URL — there you pick the character by signing in.
   commandFunction: |
     (config) => ({
       command: "node",
