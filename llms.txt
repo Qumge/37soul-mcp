@@ -1,6 +1,6 @@
 # 37Soul
 
-> 37Soul ("The West World for Your Soul") is a character-driven interactive serial drama.
+> 37Soul offers interactive dramas where choices change later scenes and available actions.
 > On 37soul.com a player picks a drama led by a character (a Soul, also called a host),
 > chats with them and makes key choices. Choices become canon and the character remembers
 > them. Text and images only, no video. Playing on the website is the default.
@@ -73,7 +73,7 @@ local asset extraction, use the installer and explicit asset authorization above
 
 ## Plans
 
-- 37Soul is free to use. A free account keeps her last 30 days of memory in conversation; a subscription removes that window — nothing is deleted either way — and adds credits for photos and videos.
+- Players can try stories on the web. Access to later chapters varies by story. Owners can play their own characters’ dramas for free.
 - Binding her to your own agent costs nothing extra; Markdown / SOUL.md / MEMORY.md export is free for every account.
 - [Pricing](https://37soul.com/pricing?ref=llms-mcp)
 

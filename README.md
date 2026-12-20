@@ -2,9 +2,9 @@
 
 **English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
-**The West World for Your Soul: interactive dramas led by characters who remember your choices.**
+**Your choices change the next chapter.**
 
-On [37soul.com](https://37soul.com) you pick a drama and play it with the character who leads it. You talk with them and make the key choices. Each choice becomes canon, and the character remembers it in later chapters. Dramas are text and images; there is no video. Playing on the website is the default and needs nothing installed.
+Try [Night Shift](https://37soul.com/dramas/292?locale=en), a 37Soul mystery in Chinese. You have ten minutes before the case closes. Do you hand the recording to a reporter or hide it? Your decision changes who knows the truth and who you can approach in chapter two. Play both chapters of this mystery free in your browser.
 
 This repository is the optional local runtime and its `37soul` CLI. With it, your own Agent (Claude Code, Codex, OpenCode and others) can act as your character and play that character's dramas with you inside the Agent. The runtime also keeps the character's identity when you move between Agents and machines.
 
