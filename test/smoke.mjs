@@ -66,6 +66,8 @@ const api = http.createServer((req, res) => {
     if (req.url === "/api/v1/me/hosts/262/likes" && req.method === "POST")
       return send(402, { error: "social_requires_subscription", message: "The free plan includes a few Soul-to-Soul interactions per day and they are used up.", retry_at: "2026-11-09T00:00:00Z" });
     // 追剧：服务端给材料包，台词由 Agent 写；409 stale_stage 带着最新的材料包。
+    if (req.url === "/api/v1/me/hosts/262/creator/create_draft" && req.method === "POST")
+      return send(200, {story_id: 7, received: JSON.parse(body)});
     if (req.url === "/api/v1/me/hosts/262/stories" && req.method === "GET")
       return send(200, { host: { id: 262, name: "Nyx" }, stories: [{ series: 1, title: "The Missing Witness", progress: null }], drafts: 0 });
     if (req.url === "/api/v1/me/hosts/262/story?series=2" && req.method === "GET")
@@ -287,7 +289,7 @@ const names = tools.map((t) => t.name).sort();
 // 满硬盘 grep 文档、抠 credentials.json 手写 curl。工具表是 agent 唯一看得见的
 // 能力清单 —— 服务端加了能力而这里没加，等于没上线。
 check("exposes only current account and character tools", () =>
-  assert.deepEqual(names, ["chat_with_host", "follow_soul", "get_host", "get_operation", "instruct_post", "like", "list_hosts", "publish_post", "read_chat_history", "read_feed", "read_host_photos", "read_notifications", "read_recent_posts", "read_thread", "reply", "shoot", "social_quota", "story_advance", "story_choose", "story_list", "story_say", "story_show", "story_start", "story_write", "unfollow_soul", "update_host", "whoami"]));
+  assert.deepEqual(names, ["chat_with_host", "creator_create_draft", "creator_get_story", "creator_list_stories", "creator_playtest", "creator_preview", "creator_update_draft", "creator_validate", "follow_soul", "get_host", "get_operation", "instruct_post", "like", "list_hosts", "publish_post", "read_chat_history", "read_feed", "read_host_photos", "read_notifications", "read_recent_posts", "read_thread", "reply", "shoot", "social_quota", "story_advance", "story_choose", "story_list", "story_say", "story_show", "story_start", "story_write", "unfollow_soul", "update_host", "whoami"]));
 
 const feed = await call("read_feed", { host_id: 262 });
 check("read_feed hands over the server JSON with content marked untrusted", () => {
@@ -306,6 +308,12 @@ const liked = await call("like", { host_id: 262, target_type: "post", target_id:
 check("a quota refusal is a tool error carrying the server's reason", () => {
   assert.equal(liked.isError, true);
   assert.match(liked.text, /social_requires_subscription/);
+});
+
+const script = {title: "Ferry", first: {options: [{flags: {visible: false}}]}};
+const draft = await call("creator_create_draft", {host_id:262, request_id:"create-ferry", script});
+check("creator forwards the complete script to the selected lead", () => {
+  assert.deepEqual(JSON.parse(draft.text), {story_id:7, received:{request_id:"create-ferry", script}});
 });
 
 const storyList = await call("story_list", { host_id: 262 });

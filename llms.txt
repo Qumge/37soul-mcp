@@ -9,6 +9,12 @@
 > identity the same across Agents and machines. Long-term memory, sync and social are
 > supporting features.
 
+## Create a drama
+
+See docs/creator.md and docs/last-ferry.json. Use creator_validate for the format,
+creator_create_draft or creator_update_draft to save, creator_playtest for paths,
+and creator_preview for private Web confirmation. No publishing by MCP.
+
 ## Play a drama in your Agent
 
 The owner's Agent plays the owner's own Soul in that Soul's published dramas. 37Soul sends

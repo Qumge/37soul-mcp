@@ -1,0 +1,36 @@
+{
+  "title": "无人的末班船", "locale": "zh-CN", "theme": "mystery",
+  "logline": "末班船已经停航三年，今晚却有人买走了最后两张票。",
+  "player_role": "你是今晚唯一值班的渡口调度员。",
+  "first": {
+    "title": "两张湿船票",
+    "opening": "零点，检票机吐出两张湿透的船票。搭档打开对讲机，里面传来十年前失踪的船长的声音。‘别让岸上的人看见我。’",
+    "prompt": "你要怎么接船？",
+    "options": [
+      {
+        "key": "light", "label": "点亮引航灯", "flags": {"port_knows": true, "witness": "guard"},
+        "consequence": "灯光照亮了船身。巡逻员记下船号，拉响了警报。",
+        "next": {
+          "title": "灯下的空船", "opening": "巡逻员封住栈桥。船上没有人，舵轮却还在转。搭档从灯罩里抽出一张盖了明天日期的纸。",
+          "clue": "明天的扣船令上有巡逻员的签字。", "prompt": "你把扣船令交给谁？",
+          "options": [
+            {"key":"broadcast","label":"在港口广播里念出签名","flags":{"public":true},"consequence":"巡逻员扔下钥匙，往岸上逃。","ending":{"title":"天亮之前","summary":"全港都听见了他的名字。第二天，扣船令被撤销，船长第一次敢在白天靠岸。"}},
+            {"key":"confront","label":"关掉广播，质问巡逻员","flags":{"public":false},"consequence":"他掀开制服，露出一件旧救生衣。","ending":{"title":"替班人","summary":"他是当年唯一获救的水手。你留下扣船令，替他守完最后一夜。"}}
+          ]
+        }
+      },
+      {
+        "key": "dark", "label": "熄灯，放下旧栈桥", "flags": {"port_knows": false, "witness": "nobody"},
+        "consequence": "巡逻艇驶远。有人从水面下敲了三下栈桥。",
+        "next": {
+          "title": "桥下的信号", "opening": "搭档用手电照向桥底。一艘救生艇贴着木桩，艇里的船长向你伸出手。",
+          "clue": "船长手里的航线图标出了海底隧道。", "prompt": "你要跟他走吗？",
+          "options": [
+            {"key":"board","label":"登艇，跟他穿过隧道","flags":{"aboard":true},"consequence":"搭档替你解开缆绳。","ending":{"title":"对岸","summary":"隧道尽头是一盏旧引航灯。十年前失踪的船员们，终于等来了接班的人。"}},
+            {"key":"stay","label":"留下航线图，让船长独自离开","flags":{"aboard":false},"consequence":"救生艇消失在雾里，搭档锁上栈桥。","ending":{"title":"下一班","summary":"你用航线图找到了失踪的航道。三天后，渡口重新售票。"}}
+          ]
+        }
+      }
+    ]
+  }
+}

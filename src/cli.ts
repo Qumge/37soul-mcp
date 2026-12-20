@@ -103,6 +103,7 @@ const USAGE = `37soul — your 37Soul character in your Agent: play its dramas, 
   37soul social like --host <id> --post <id>|--reply <id>
   37soul social follow|unfollow --host <id> --soul <id>
                                                 take part in the 37Soul community as a connected Soul using this login; --text - reads stdin
+  37soul creator <operation> --host <id> [--json -]  draft and test stories (see creator --help)
   37soul story list --host <id> [--agent <kind>] [--profile <id>]
   37soul story show|start|advance --host <id> [--series <n>]
   37soul story say --host <id> --text <text|-> [--series <n>]
@@ -267,6 +268,8 @@ export async function main(argv: string[], io: CliIO): Promise<number> {
       return localIdentityCommand(root, rest, io, deps, command === "connect");
     case "social":
       return socialCommand(root, rest, io, deps, (args) => profileIdFromArgs(root, args, io));
+    case "creator":
+      return storyCommand(root, rest, io, deps, (args) => profileIdFromArgs(root, args, io), true);
     case "story":
       return storyCommand(root, rest, io, deps, (args) => profileIdFromArgs(root, args, io));
     case "login":

@@ -150,12 +150,39 @@ export async function storyJson(access:CloudAccountAccess,fetcher:typeof fetch,r
  return {ok:true,body:body??(raw?raw:{ok:true})};
 }
 
+const CREATOR_USAGE = `37soul creator <operation> --host <id> [--agent <kind>] [--profile <id>] [--json -]
+  list_stories                              list this lead's stories
+  validate                                  show the format, or validate {"script": ...}
+  create_draft                              {"request_id": "...", "script": ...}
+  update_draft                              {"story_id": 1, "revision": "...", "script": ...}
+  get_story | playtest | preview            {"story_id": 1}
+Pass --json - to read one JSON object from stdin. Publish only on the website.
+`;
+
+async function creatorArgs(argv: string[], io: SocialIO) {
+ const [operation, ...args] = argv;
+ if (!['list_stories','validate','create_draft','update_draft','get_story','playtest','preview'].includes(operation))
+  throw new UsageError('Unknown creator operation');
+ const index = args.indexOf('--json');
+ if (index >= 0 && args.splice(index, 2)[1] !== '-') throw new UsageError('Use --json - to read stdin');
+ const parsed = parseStoryArgs(['list', ...args]);
+ let body: Record<string, unknown> = {};
+ if (index >= 0) {
+  const raw = await io.stdin();
+  if (Buffer.byteLength(raw) > 65536) throw new UsageError('Creator input exceeds 64 KB');
+  try { body = JSON.parse(raw); } catch { throw new UsageError('Expected JSON on stdin'); }
+  if (!body || Array.isArray(body) || typeof body !== 'object') throw new UsageError('Expected a JSON object');
+ } else if (operation !== 'list_stories' && operation !== 'validate') throw new UsageError('Provide --json -');
+ parsed.request = {method:'POST', route:`/api/v1/me/hosts/${parsed.hostId}/creator/${operation}`, body};
+ return parsed;
+}
+
 function isHelp(argv:string[]):boolean{return argv.length===0||['--help','-h','help'].includes(argv[0]);}
 
-export async function storyCommand(root:string,argv:string[],io:SocialIO,deps:SocialDeps,resolveProfile:(args:string[])=>Promise<string|null>):Promise<number>{
- if(isHelp(argv)){io.stdout(`${STORY_USAGE}\n${STORY_HOW_TO_PLAY}`);return 0;}
+export async function storyCommand(root:string,argv:string[],io:SocialIO,deps:SocialDeps,resolveProfile:(args:string[])=>Promise<string|null>,creator=false):Promise<number>{
+ if(isHelp(argv)){io.stdout(creator ? CREATOR_USAGE : `${STORY_USAGE}\n${STORY_HOW_TO_PLAY}`);return 0;}
  let parsed;
- try{parsed=parseStoryArgs(argv);}catch(error){if(error instanceof UsageError){io.stderr(`${error.message}\n\n${STORY_USAGE}`);return 2;}throw error;}
+ try{parsed=creator ? await creatorArgs(argv,io) : parseStoryArgs(argv);}catch(error){if(error instanceof UsageError){io.stderr(`${error.message}\n\n${creator ? CREATOR_USAGE : STORY_USAGE}`);return 2;}throw error;}
  const {hostId,runtime,request}=parsed;
  if(request.readText&&request.body){
   const text=(await io.stdin()).trim();

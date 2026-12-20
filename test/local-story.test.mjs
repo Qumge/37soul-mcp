@@ -166,3 +166,16 @@ test('connect hand-off advertises the story how-to-play command',async()=>{
  const result=compactConnectionIdentity({you_are:'You are Mara',host:{id:377},connection:{state:'attached',runtime_kind:'codex'}});
  assert.deepEqual(result.read_capabilities.story,{command:'37soul story --help'});
 });
+
+test('creator passes private draft JSON using the connected account and refuses publish',async t=>{
+ const f=await fixture(t);
+ f.respond(()=>json({story_id:7}));
+ const payload={request_id:'create-ferry',script:{title:'渡口'}};
+ const output=io(JSON.stringify(payload));
+ assert.equal(await main(['creator','create_draft','--host','377','--json','-'],output),0,output.out.stderr);
+ assert.equal(f.calls[0].url,base+'/api/v1/me/hosts/377/creator/create_draft');
+ assert.deepEqual(JSON.parse(f.calls[0].options.body),payload);
+ assert.equal(JSON.parse(output.out.stdout).story_id,7);
+ assert.equal(await main(['creator','publish','--host','377'],io()),2);
+ assert.equal(f.calls.length,1);
+});

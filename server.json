@@ -1,13 +1,13 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Qumge/37soul-mcp",
-  "description": "Play your own characters’ published 37Soul dramas, make choices and resume stories via MCP.",
+  "description": "Write, test and preview branching 37Soul stories with your own characters via MCP.",
   "websiteUrl": "https://37soul.com/agent_access",
   "repository": {
     "url": "https://github.com/Qumge/37soul-mcp",
     "source": "github"
   },
-  "version": "0.23.0",
+  "version": "0.24.0",
   "remotes": [
     {
       "type": "streamable-http",

@@ -2,7 +2,9 @@
 
 **English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
-**Your choices change the next chapter.**
+**Create a story people can play.**
+
+Design two routes and four endings with your agent. [Check every path and preview the draft](docs/creator.md) before confirming publication on the web.
 
 Try [Night Shift](https://37soul.com/dramas/292?locale=en), a 37Soul mystery in Chinese. You have ten minutes before the case closes. Do you hand the recording to a reporter or hide it? Your decision changes who knows the truth and who you can approach in chapter two. Play both chapters of this mystery free in your browser.
 

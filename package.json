@@ -1,8 +1,8 @@
 {
   "name": "37soul-mcp",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "mcpName": "io.github.Qumge/37soul-mcp",
-  "description": "Play your own characters’ published 37Soul dramas, make choices and resume stories via MCP.",
+  "description": "Write, test and preview branching 37Soul stories with your own characters via MCP.",
   "type": "module",
   "bin": {
     "37soul-mcp": "dist/index.js",
