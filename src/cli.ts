@@ -11,6 +11,7 @@ import {ensureHandoffExclude} from './local/git-exclude.js';
 import {readAvatarFile} from './local/avatars.js';
 import {socialCommand} from './local/social.js';
 import {storyCommand} from './local/story.js';
+import { hostedToolsCommand } from './local/hosted-tools.js';
 /**
  * `37soul` CLI（设计 §6.1）：install / doctor / status / uninstall / pause / resume，
  * 以及两个内部命令 `agentd`（后台采集进程）和 `hook --agent <kind>`（SessionStart）。
@@ -111,6 +112,9 @@ const USAGE = `37soul — your 37Soul character in your Agent: play its dramas, 
   37soul story choose --host <id> --option <key> [--series <n>]
                                                 play this Soul's dramas in this Agent: you write the lines, 37Soul keeps the save
                                                 (37soul story --help explains how to play)
+  37soul tools [--json]                          list the tools 37Soul offers right now
+  37soul call <tool> [--host <id>] [--json -]    call one with this login; arguments as JSON on stdin
+                                                (37soul tools --help; new website tools work without an update)
   37soul sync [--profile <id>]                   push/pull the active profile, or an explicit profile
   37soul sync --all-profiles                    sync all cloud accounts; anonymous local profiles are skipped
                                                 profile commands default to the valid active profile
@@ -272,6 +276,9 @@ export async function main(argv: string[], io: CliIO): Promise<number> {
       return storyCommand(root, rest, io, deps, (args) => profileIdFromArgs(root, args, io), true);
     case "story":
       return storyCommand(root, rest, io, deps, (args) => profileIdFromArgs(root, args, io));
+    case "tools":
+    case "call":
+      return hostedToolsCommand(root, command, rest, io, deps, (args) => profileIdFromArgs(root, args, io));
     case "login":
       return loginCommand(root, rest, io, deps);
     case "sync": {

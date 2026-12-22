@@ -46,7 +46,7 @@ export type LiveToolsOptions = {
   callTimeoutMs: number;
 };
 
-function readOnly(tool: Tool | undefined, name: string): boolean {
+export function readOnly(tool: Tool | undefined, name: string): boolean {
   if (tool?.annotations?.readOnlyHint === true) return true;
   return /^(read_|get_|list_)/.test(name) ||
     ["social_quota", "story_list", "story_show", "creator_list_stories", "creator_get_story", "creator_validate", "creator_playtest"].includes(name);

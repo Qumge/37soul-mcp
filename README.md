@@ -320,6 +320,16 @@ These commands pause, resume, and uninstall the local runtime. Uninstall removes
 | Proxy configured only in your shell | The installer copies `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` from that shell into the background service; URLs carrying credentials are refused. Re-run the installer after changing proxies. |
 | No long-term memories yet | Complete a full turn with a durable preference; check the model, background service, and host loading in `doctor`. |
 
+### Upgrading
+
+| How you connect | What to do |
+| --- | --- |
+| Directly to `https://37soul.com/mcp` (Claude.ai, ChatGPT, Claude Code over HTTP) | Nothing. New tools arrive when the website deploys; reconnect if a host still shows old descriptions. |
+| Local runtime from `install.sh` | Run the same install command again, open a new session, then check `runtime: running version` in `37soul doctor`. 0.25.1+ also moves a Codex `37soul` MCP entry left by an older install to the new runtime. |
+| The npm package `37soul-mcp` (stuck at 0.9.0, no longer updated) | Connect to `https://37soul.com/mcp`, or install the local runtime with `install.sh`. Do not install it from npm. |
+
+Upgrading keeps local Souls, memories, connections and login credentials. From 0.26.0, `37soul tools` lists what the website offers right now and `37soul call <tool> --host <id> --json -` runs one with your login, so tools added on the website work without another update. Calls that act as a Soul still need that Soul connected on this machine.
+
 ### Remote MCP and development
 
 Clients that cannot run the local runtime can connect to `https://37soul.com/mcp` to operate their platform account. Remote MCP is a separate integration path from automatic capture through local hooks.

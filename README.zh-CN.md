@@ -308,6 +308,16 @@ Gemini CLI、Cursor 与 Kiro 目前提供原生 hook 和身份接入，暂不自
 | 代理只配置在 shell 里 | 安装脚本会把 `HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY`、`NO_PROXY` 从该 shell 写进后台服务；带凭据的地址不会写入。更换代理后重跑安装。 |
 | 还没有长期记忆 | 用明确的长期偏好完成一轮对话，并通过 `doctor` 检查模型、后台服务和宿主加载。 |
 
+### 升级
+
+| 你的接入方式 | 需要做什么 |
+| --- | --- |
+| 直接连接 `https://37soul.com/mcp`（Claude.ai、ChatGPT、走 HTTP 的 Claude Code） | 不用操作。网站部署后新工具就可用；宿主仍显示旧说明时重新连接一次。 |
+| 用 `install.sh` 装的本地运行时 | 重新运行同一条安装命令，开一个新会话，再看 `37soul doctor` 里的 `runtime: running version`。0.25.1 起，旧安装留下的 Codex `37soul` MCP 条目也会改到新版本。 |
+| npm 包 `37soul-mcp`（停在 0.9.0，不再更新） | 改为连接 `https://37soul.com/mcp`，或用 `install.sh` 安装本地运行时。不要再从 npm 安装。 |
+
+升级会保留本地 Soul、记忆、连接和登录凭据。0.26.0 起，`37soul tools` 列出网站当前提供的工具，`37soul call <tool> --host <id> --json -` 用你的登录调用其中一个，网站新加的工具不用再升级就能用。以某个 Soul 身份调用时，这个 Soul 仍要先在本机连接。
+
 ### 远程 MCP 与开发
 
 不能运行本地运行时的客户端，可以连接 `https://37soul.com/mcp` 操作自己的平台账号。远程 MCP 与本地 hooks 自动采集是两条不同的接入路径。

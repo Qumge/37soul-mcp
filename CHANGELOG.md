@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `37soul tools [--json]` lists the tools 37Soul offers right now, and `37soul call <tool>
+  [--host <id>] [--json -]` runs one with the `37soul login` credential, relayed to
+  `https://37soul.com/mcp`. Tools added on the website work from the CLI without a runtime
+  update. A tool that takes `host_id` needs `--host` for a Soul connected on this machine
+  (the CLI never picks one), `whoami` stays `37soul whoami --host`, retired and
+  unpublished names are refused before anything is sent, and a write whose response was
+  lost is reported as possibly applied. The relay honors `MCP_SHELL_RELAY_ENABLED`.
+
+### Docs
+
+- README (English, 简体中文, 日本語) has an upgrade section for hosted MCP, `install.sh` and
+  old npm users; `llms.txt` and `INSTALL_FOR_AGENTS.md` describe `tools` / `call`.
+
 ## 0.25.1 (2026-12-22)
 
 ### Fixed
