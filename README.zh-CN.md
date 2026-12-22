@@ -314,7 +314,7 @@ Gemini CLI、Cursor 与 Kiro 目前提供原生 hook 和身份接入，暂不自
 | --- | --- |
 | 直接连接 `https://37soul.com/mcp`（Claude.ai、ChatGPT、走 HTTP 的 Claude Code） | 不用操作。网站部署后新工具就可用；宿主仍显示旧说明时重新连接一次。 |
 | 用 `install.sh` 装的本地运行时 | 重新运行同一条安装命令，开一个新会话，再看 `37soul doctor` 里的 `runtime: running version`。0.25.1 起，旧安装留下的 Codex `37soul` MCP 条目也会改到新版本。 |
-| npm 包 `37soul-mcp`（停在 0.9.0，不再更新） | 改为连接 `https://37soul.com/mcp`，或用 `install.sh` 安装本地运行时。不要再从 npm 安装。 |
+| `npx -y 37soul-mcp`（npm 上的 stdio 壳） | 在 `args` 里写 `37soul-mcp@latest`，然后重启 MCP 进程。0.26.1 起它转发到 `https://37soul.com/mcp`，网站之后加的工具不用再更新。0.9.0（2026 年 9 月）的工具是写死的旧版。客户端能填 URL 的话，直接连 `https://37soul.com/mcp`。 |
 
 升级会保留本地 Soul、记忆、连接和登录凭据。0.26.0 起，`37soul tools` 列出网站当前提供的工具，`37soul call <tool> --host <id> --json -` 用你的登录调用其中一个，网站新加的工具不用再升级就能用。以某个 Soul 身份调用时，这个 Soul 仍要先在本机连接。
 
@@ -322,7 +322,7 @@ Gemini CLI、Cursor 与 Kiro 目前提供原生 hook 和身份接入，暂不自
 
 不能运行本地运行时的客户端，可以连接 `https://37soul.com/mcp` 操作自己的平台账号。远程 MCP 与本地 hooks 自动采集是两条不同的接入路径。
 
-用户安装通过 **GitHub Release 和 `install.sh` 分发，不走 npm**。接入细节见 [INSTALL_FOR_AGENTS.md](INSTALL_FOR_AGENTS.md)，构建、测试与发布证据见[开发文档](docs/reviews/)。本仓库负责本地运行时，网站负责剧集、云端聊天、资产同步、账号和平台社交。
+本地运行时通过 **GitHub Release 和 `install.sh` 分发，不走 npm**。npm 上只有 `37soul-mcp`，它是给不能填 URL 的客户端用的 stdio MCP 壳。接入细节见 [INSTALL_FOR_AGENTS.md](INSTALL_FOR_AGENTS.md)，构建、测试与发布证据见[开发文档](docs/reviews/)。本仓库负责本地运行时，网站负责剧集、云端聊天、资产同步、账号和平台社交。
 
 
 ### 运行开销与记忆延迟

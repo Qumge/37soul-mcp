@@ -18,7 +18,10 @@
 
 ## 发布与分发（硬规则）
 
-**npm 不是分发渠道。不要 `npm publish`，不要把用户引到 `npm install -g 37soul-mcp`。**
+**npm 只发 stdio MCP 壳，不发运行时。** npm 包 `37soul-mcp` 由 `scripts/pack-npm.sh` 生成，
+只含 `index.js`（转发到 `https://37soul.com/mcp` 的壳）、README 和 LICENSE，没有依赖、
+没有安装脚本。不要把 `37soul` CLI、hooks、agentd 或本地提取放上 npm，不要把用户引到
+`npm install -g 37soul-mcp`，也不要用 npm 安装本地运行时。
 
 运行时只通过一条链路到达用户：
 
@@ -34,6 +37,10 @@ GitHub Release vX.Y.Z（37soul-runtime.tgz + .sha256 + release-manifest.json + V
 - `install.sh` 能自校验 SHA-256、可按时锁定版本，注册表给不了这条审计链。
 - npm 的体积限制与生命周期钩子会逼我们做削弱「原文留在本地」的打包取舍。
 
+壳是唯一例外（2026-12-22 决定）：它只转发工具调用，不读本地原始对话，上面三条顾虑
+对它不成立。而 npm 上冻结的 0.9.0 每月仍有约 600 次下载，不发新壳，这些 `npx` 用户
+会一直停在写死的旧工具上。
+
 `npm test` 仍然是本地测试入口（与发布无关）；`scripts/bump-version.sh` 会同步
 `package.json` / `src/index.ts` 的 `MCP_VERSION` / `server.json`（Registry 条目指向的是
 托管端点 `https://37soul.com/mcp`，不是 npm 包）。
@@ -48,6 +55,8 @@ git commit -am "release: 0.13.0" && git push origin main
 git tag v0.13.0 && git push origin v0.13.0
 gh release create v0.13.0 release/37soul-runtime.tgz release/37soul-runtime.tgz.sha256 \
   release/release-manifest.json release/VERSION --title "37Soul Runtime v0.13.0"
+./scripts/pack-npm.sh                 # 生成 release/npm/（只有壳）
+(cd release/npm && npm publish --dry-run && npm publish --access public)
 ```
 
 发版后必须验证（否则用户装到的是旧包）：
@@ -55,6 +64,7 @@ gh release create v0.13.0 release/37soul-runtime.tgz release/37soul-runtime.tgz.
 ```bash
 curl -fsSL https://37soul.com/install.sh | bash -s -- --plan   # 期望 would connect 里出现新支持的宿主
 curl -fsSL https://github.com/Qumge/37soul-mcp/releases/latest/download/VERSION
+npm view 37soul-mcp version bin                                # 期望新版本，bin 只有 37soul-mcp
 ```
 
 **新增宿主适配器时**：除了代码与测试，必须同时更新

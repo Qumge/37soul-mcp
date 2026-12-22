@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Distribution
+
+- npm gets `37soul-mcp` again, as the stdio MCP shell only: `index.js` (relays to
+  `https://37soul.com/mcp`, bundled tools as the offline fallback), README and LICENSE.
+  No dependencies, no install scripts, no `37soul` CLI, hooks or background service.
+  `npx -y 37soul-mcp@latest` users move off the frozen 0.9.0 tool list on their next
+  restart; their `SOUL37_API_TOKEN` / `SOUL37_HOST_ID` settings keep working.
+- The local runtime still ships only through GitHub Releases and `install.sh`.
+  `scripts/pack-npm.sh` builds the npm folder; README, `llms.txt`, `INSTALL_FOR_AGENTS.md`,
+  AGENTS.md and RELEASING.md describe the split.
+
 ## 0.26.0 (2026-12-22)
 
 ### Added

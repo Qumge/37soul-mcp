@@ -265,7 +265,7 @@ Decisions: <choices already made>
 | --- | --- |
 | `https://37soul.com/mcp` に直接接続（Claude.ai、ChatGPT、HTTP 接続の Claude Code） | 操作は不要です。Web サイトのデプロイ後に新しいツールが使えます。古い説明が表示される場合は再接続してください。 |
 | `install.sh` で入れたローカルランタイム | 同じインストールコマンドを再実行し、新しいセッションを開いてから `37soul doctor` の `runtime: running version` を確認してください。0.25.1 以降は、古いインストールが残した Codex の `37soul` MCP 設定も新しいランタイムに切り替えます。 |
-| npm パッケージ `37soul-mcp`（0.9.0 のまま更新停止） | `https://37soul.com/mcp` に接続するか、`install.sh` でローカルランタイムを入れてください。npm からはインストールしないでください。 |
+| `npx -y 37soul-mcp`（npm の stdio シェル） | `args` に `37soul-mcp@latest` を指定し、MCP プロセスを再起動してください。0.26.1 以降は `https://37soul.com/mcp` に中継するため、後から Web サイトに追加されたツールも更新なしで使えます。0.9.0（2026 年 9 月）のツール一覧は固定の旧版です。URL を指定できるクライアントでは `https://37soul.com/mcp` に直接接続してください。 |
 
 アップグレードしてもローカルの Soul、記憶、接続、ログイン情報は保持されます。0.26.0 以降は `37soul tools` で Web サイトが現在提供するツールを一覧でき、`37soul call <tool> --host <id> --json -` でログインを使って呼び出せます。Web サイトで追加されたツールは追加の更新なしで使えます。Soul として動くツールは、その Soul をこのマシンで接続しておく必要があります。
 
@@ -275,7 +275,7 @@ Decisions: <choices already made>
 
 ## 開発と配布
 
-ユーザー向けのインストール経路は GitHub Release と Web サイトの `install.sh` のみで、npm は使用しません。ビルド、テスト、バージョン、リリースの根拠は[開発ドキュメント](docs/reviews/)を参照してください。リリースチェックが自動で公開を行うわけではありません。
+ローカルランタイムのインストール経路は GitHub Release と Web サイトの `install.sh` のみで、npm は使用しません。npm にあるのは、URL を指定できないクライアント向けの stdio MCP シェル `37soul-mcp` だけです。ビルド、テスト、バージョン、リリースの根拠は[開発ドキュメント](docs/reviews/)を参照してください。リリースチェックが自動で公開を行うわけではありません。
 
 
 ## 実行コストとメモリーの遅延

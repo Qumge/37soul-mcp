@@ -65,8 +65,9 @@ age 16–65, and character of at least 50 characters.
 - [Installer script](https://37soul.com/install.sh): `curl -fsSL https://37soul.com/install.sh | bash` (macOS/Linux, Node 18+).
 - [Runtime source](https://github.com/Qumge/37soul-mcp): connections for Claude Code, Codex, OpenCode, Hermes, Pi, Gemini CLI, Cursor, Kiro. Gemini CLI/Cursor/Kiro currently support identity and hooks only; automatic memory extraction is not enabled.
 
-37Soul is not distributed on npm. The runtime ships as a checksum-verified tarball on
-GitHub Releases; npm packages named similarly are unrelated.
+The local runtime is not distributed on npm. It ships as a checksum-verified tarball on
+GitHub Releases. The npm package `37soul-mcp` (0.26.1+) is only a stdio MCP shell that
+relays to `https://37soul.com/mcp`; it installs no hooks, CLI or background service.
 
 ## Remote platform account integration
 

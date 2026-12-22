@@ -10,7 +10,9 @@ Read this guide before acting. Use the human's choices, never invented credentia
 persona. Raw conversations, code and tool logs stay local; only explicitly authorized
 identity, relationship and experience assets sync to 37Soul. The host's configured model
 processes bounded local source material, so extraction is not an entirely offline process.
-37Soul is **not** distributed on npm. Use the GitHub Release installer below.
+The local runtime is **not** distributed on npm. Use the GitHub Release installer below.
+(The npm package `37soul-mcp` is only a stdio MCP shell for remote tools; it does not
+install the runtime.)
 
 ## Supported hosts and prerequisites
 

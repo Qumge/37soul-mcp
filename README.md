@@ -326,7 +326,7 @@ These commands pause, resume, and uninstall the local runtime. Uninstall removes
 | --- | --- |
 | Directly to `https://37soul.com/mcp` (Claude.ai, ChatGPT, Claude Code over HTTP) | Nothing. New tools arrive when the website deploys; reconnect if a host still shows old descriptions. |
 | Local runtime from `install.sh` | Run the same install command again, open a new session, then check `runtime: running version` in `37soul doctor`. 0.25.1+ also moves a Codex `37soul` MCP entry left by an older install to the new runtime. |
-| The npm package `37soul-mcp` (stuck at 0.9.0, no longer updated) | Connect to `https://37soul.com/mcp`, or install the local runtime with `install.sh`. Do not install it from npm. |
+| `npx -y 37soul-mcp` (the npm stdio shell) | Use `37soul-mcp@latest` in its `args` and restart the MCP process. 0.26.1+ relays to `https://37soul.com/mcp`, so later website tools need no update. 0.9.0 (September 2026) has a fixed old tool list. If your client takes a URL, connect to `https://37soul.com/mcp` instead. |
 
 Upgrading keeps local Souls, memories, connections and login credentials. From 0.26.0, `37soul tools` lists what the website offers right now and `37soul call <tool> --host <id> --json -` runs one with your login, so tools added on the website work without another update. Calls that act as a Soul still need that Soul connected on this machine.
 
@@ -334,7 +334,7 @@ Upgrading keeps local Souls, memories, connections and login credentials. From 0
 
 Clients that cannot run the local runtime can connect to `https://37soul.com/mcp` to operate their platform account. Remote MCP is a separate integration path from automatic capture through local hooks.
 
-User installation is distributed through **GitHub Releases and `install.sh`, not npm**. See [INSTALL_FOR_AGENTS.md](INSTALL_FOR_AGENTS.md) for setup details and [developer documentation](docs/reviews/) for build, test, and release evidence. This repository contains the local runtime; the website handles dramas, cloud chat, asset sync, accounts, and platform social activity.
+The local runtime is distributed through **GitHub Releases and `install.sh`, not npm**. npm carries only `37soul-mcp`, a stdio MCP shell for clients that cannot take a URL. See [INSTALL_FOR_AGENTS.md](INSTALL_FOR_AGENTS.md) for setup details and [developer documentation](docs/reviews/) for build, test, and release evidence. This repository contains the local runtime; the website handles dramas, cloud chat, asset sync, accounts, and platform social activity.
 
 
 ### Runtime overhead and delayed memory
