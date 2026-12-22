@@ -28,6 +28,10 @@ async function stub(handleRpc) {
       if (rpc.id === undefined) return res.writeHead(202).end();
       return handleRpc(rpc, res);
     }
+    if (req.url.startsWith("/api/v1/me/hosts/403/soul")) {
+      res.writeHead(403, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ protocol: "soul-assets/v1", error: { code: "sync_not_authorized", message: "soul no longer authorized" } }));
+    }
     if (req.url.startsWith("/api/v1/me/hosts/262/soul")) {
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(JSON.stringify({ host: { id: 262, nickname: "Nyx", character: "night owl" }, you_are: "You are Nyx.", core_version: "cv1" }));
@@ -104,6 +108,9 @@ test("hosted tools, new fields and list changes reach a client packed before the
   const me = await client.callTool({ name: "whoami", arguments: {} });
   assert.match(me.content[0].text, /You are Nyx/);
   assert.ok(seen.some((r) => r.url.startsWith("/api/v1/me/hosts/262/soul")));
+  const revoked = await client.callTool({ name: "whoami", arguments: { host_id: 403 } });
+  assert.equal(revoked.isError, true);
+  assert.match(revoked.content[0].text, /no longer authorized on this device/);
 
   // Retired and unpublished names are refused without sending their arguments anywhere.
   for (const name of ["log_turn", "not_published"]) {
@@ -135,6 +142,26 @@ test("an empty hosted list withdraws the bundled tools instead of restoring them
   const refused = await client.callTool({ name: "list_hosts", arguments: {} });
   assert.equal(refused.isError, true);
   assert.equal(seen.filter((r) => r.url.startsWith("/api/v1/me/hosts")).length, 0);
+});
+
+test("a paused relay (503) falls back to the bundled tools for the same call", { timeout: 20_000 }, async (t) => {
+  let calls = 0;
+  const { api, seen, base } = await stub((rpc, res) => {
+    if (rpc.method === "initialize") return initialize(rpc, res);
+    if (rpc.method === "tools/list") return reply(res, rpc.id, { tools: [{ name: "list_hosts", inputSchema: { type: "object", properties: {} } }] });
+    calls += 1;
+    res.writeHead(503, { "Content-Type": "application/json", "Retry-After": "300" });
+    res.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "Relay from the local runtime is paused" } }));
+  });
+  t.after(() => api.close());
+  const client = await connect(t, base);
+
+  await client.listTools();
+  const hosts = await client.callTool({ name: "list_hosts", arguments: {} });
+  assert.equal(hosts.isError, undefined);
+  assert.match(hosts.content[0].text, /#262 Nyx/);
+  assert.equal(calls, 1);
+  assert.ok(seen.some((r) => r.url.startsWith("/api/v1/me/hosts")));
 });
 
 test("without a reachable hosted endpoint the bundled tools still work", { timeout: 20_000 }, async (t) => {

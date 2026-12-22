@@ -552,6 +552,71 @@ test("install: skips Codex MCP registration without a token (anonymous assets-on
   h.cleanup();
 });
 
+// An older install registered Codex MCP against that version's launcher; reinstalling
+// without a token must move it to the current runtime, or it runs old bundled tools forever.
+function codexEntry(home, overrides = {}) {
+  return JSON.stringify({
+    name: "37soul", enabled: true, disabled_reason: null,
+    transport: { type: "stdio", command: path.join(home, ".37soul", "runtime", "0.13.2", "bin", "37soul"), args: [],
+      env: { SOUL37_ENTRY: "dist/index.js", SOUL37_API_TOKEN: "tok_legacy" }, env_vars: [], cwd: null, ...overrides.transport },
+    enabled_tools: null, disabled_tools: null, startup_timeout_sec: null, tool_timeout_sec: null, ...overrides.entry,
+  });
+}
+
+function codexHarness(makeEntry, { addCode = 0 } = {}) {
+  const { home, cleanup } = tempHome();
+  const entry = makeEntry(home);
+  const h = harness({
+    home,
+    runCommand: (argv) => {
+      if (argv[0] === "launchctl" && argv[1] === "print") return { code: 113, stdout: "", stderr: "service not found" };
+      if (argv.join(" ") === "codex mcp get 37soul --json") return entry ? { code: 0, stdout: entry, stderr: "" } : { code: 1, stdout: "", stderr: "No MCP server named '37soul' found." };
+      if (argv[0] === "codex" && argv[2] === "add") return { code: addCode, stdout: "", stderr: "" };
+      return { code: 0, stdout: "", stderr: "" };
+    },
+  });
+  return { ...h, cleanup };
+}
+
+test("install: moves a legacy Codex MCP entry to the current launcher and keeps its token", async () => {
+  const h = codexHarness((home) => codexEntry(home));
+  const home = h.home;
+  await install(h.deps, { agents: ["codex"] });
+
+  const codex = h.commands.filter((argv) => argv[0] === "codex" && argv[1] === "mcp");
+  assert.deepEqual(codex.map((argv) => argv[2]), ["get", "remove", "add"]);
+  assert.deepEqual(codex[2], ["codex", "mcp", "add", "37soul", "--env", "SOUL37_ENTRY=dist/index.js", "--env", "SOUL37_API_TOKEN=tok_legacy", "--", runtimeLauncher(home, "0.11.0")]);
+  assert.equal((await loadConfig(dataRoot(home))).mcp.codex, true);
+  assert.ok(!h.logs.some((line) => line.includes("tok_legacy")), "the token never reaches the log");
+  h.cleanup();
+});
+
+test("install: leaves Codex MCP entries it did not write, or that carry user settings, alone", async () => {
+  for (const [label, make] of [
+    ["no entry", () => null],
+    ["someone else's command", (home) => codexEntry(home, { transport: { command: "/usr/local/bin/other-mcp" } })],
+    ["disabled", (home) => codexEntry(home, { entry: { enabled: false } })],
+    ["custom tool timeout", (home) => codexEntry(home, { entry: { tool_timeout_sec: 300 } })],
+  ]) {
+    const h = codexHarness(make);
+    await install(h.deps, { agents: ["codex"] });
+    const writes = h.commands.filter((argv) => argv[0] === "codex" && argv[1] === "mcp" && argv[2] !== "get");
+    assert.deepEqual(writes, [], label);
+    h.cleanup();
+  }
+});
+
+test("install: restores the legacy Codex MCP entry when the new one cannot be added", async () => {
+  const h = codexHarness((home) => codexEntry(home), { addCode: 1 });
+  const home = h.home;
+  await install(h.deps, { agents: ["codex"] });
+
+  const adds = h.commands.filter((argv) => argv[0] === "codex" && argv[2] === "add");
+  assert.equal(adds.length, 2);
+  assert.equal(adds[1].at(-1), path.join(home, ".37soul", "runtime", "0.13.2", "bin", "37soul"));
+  h.cleanup();
+});
+
 test("doctor: checks that the runtime launcher, node and service paths still exist", async () => {
   const h = harness();
   await install(h.deps, { agents: ["claude-code"] });

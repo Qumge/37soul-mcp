@@ -183,6 +183,13 @@ export async function liveTools(local: McpServer, options: LiveToolsOptions): Pr
       if (error instanceof StreamableHTTPError && error.code === 429) {
         return text("Rate limited by 37Soul. Nothing was run; wait a little before trying again.", true);
       }
+      if (error instanceof StreamableHTTPError && error.code === 503) {
+        // 37Soul paused the relay (or has no instance up): nothing ran, so the bundled
+        // tools may answer this same call. Their API keeps every server-side check.
+        dropSession();
+        unreachableUntil = Date.now() + RETRY_REMOTE_AFTER_MS;
+        return bundled.callTool(params, undefined, { timeout: options.callTimeoutMs, signal: extra.signal });
+      }
       dropSession();
       const prefix = `37Soul did not answer ${name}.`;
       if (readOnly(tool, name)) return text(`${prefix} It is safe to retry this read.`, true);

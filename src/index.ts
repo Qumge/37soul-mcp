@@ -603,6 +603,14 @@ server.registerTool(
     const query = `turn=${encodeURIComponent(turn)}${cv ? `&core_version=${encodeURIComponent(cv)}` : ""}`;
     try { res = await api(`/hosts/${id}/soul?${query}`, { method: "GET" }); }
     catch (e) { return requestError(e, "whoami"); }
+    if (res.status === 403) {
+      // The device consent for this Soul is off; 403 means "unlisted" elsewhere.
+      const raw = await res.text().catch(() => "");
+      if (raw.includes("sync_not_authorized")) {
+        return text("This Soul is no longer authorized on this device. Ask the user before running `37soul connect` for it again.", true);
+      }
+      return statusError(new Response(raw, { status: 403 }), "whoami", BASE_URL) ?? text(raw, true);
+    }
     const err = statusError(res, "whoami", BASE_URL); if (err) return err;
     const parsed = await responseJson<SoulPayload>(res, "whoami");
     if (isToolResult(parsed)) return parsed;

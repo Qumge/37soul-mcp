@@ -9,6 +9,61 @@ export function codexInstructionsPath(home: string): string {
   return path.join(home, ".codex", "AGENTS.md");
 }
 
+type CodexMcpEntry = {
+  enabled?: boolean;
+  transport?: { type?: string; command?: string; args?: unknown[]; env?: Record<string, string> | null; env_vars?: unknown[]; cwd?: unknown };
+  enabled_tools?: unknown; disabled_tools?: unknown; startup_timeout_sec?: unknown; tool_timeout_sec?: unknown;
+};
+
+/**
+ * An install without a token cannot register Codex MCP, but an entry written by an older
+ * install still points at that version's launcher (`~/.37soul/runtime/<old>/bin/37soul`)
+ * and keeps running its bundled tools forever. Move such an entry to the current launcher,
+ * keeping its env (the token it was given). Only plain entries that 37Soul wrote are
+ * touched: anything pointing elsewhere, disabled, or carrying user settings that
+ * `codex mcp add` cannot reproduce is left alone. The token is never logged.
+ */
+async function repointCodexMcp(deps: HostInstallDeps, launcher: string): Promise<boolean> {
+  let entry: CodexMcpEntry;
+  try {
+    const got = await deps.runCommand(["codex", "mcp", "get", "37soul", "--json"]);
+    if (got.code !== 0 || !got.stdout.trim()) return false;
+    entry = JSON.parse(got.stdout) as CodexMcpEntry;
+  } catch {
+    return false;
+  }
+  const transport = entry.transport;
+  const command = transport?.command;
+  if (transport?.type !== "stdio" || typeof command !== "string") return false;
+  if (command === launcher) return true;
+  const runtimeRoot = path.join(deps.home, ".37soul", "runtime") + path.sep;
+  if (!command.startsWith(runtimeRoot)) return false;
+  const env = transport.env ?? {};
+  const plain = entry.enabled !== false && (transport.args ?? []).length === 0 && (transport.env_vars ?? []).length === 0 &&
+    transport.cwd == null && entry.enabled_tools == null && entry.disabled_tools == null &&
+    entry.startup_timeout_sec == null && entry.tool_timeout_sec == null && env.SOUL37_ENTRY === "dist/index.js";
+  if (!plain) {
+    deps.log?.(`  codex: the 37soul MCP entry still runs ${command}; it has custom settings, so update its command to ${launcher} by hand.`);
+    return false;
+  }
+  const add = ["codex", "mcp", "add", "37soul", ...Object.entries(env).flatMap(([key, value]) => ["--env", `${key}=${value}`]), "--", launcher];
+  try {
+    const removed = await deps.runCommand(["codex", "mcp", "remove", "37soul"]);
+    if (removed.code !== 0) return false;
+    const added = await deps.runCommand(add);
+    if (added.code === 0) {
+      deps.log?.(`  codex: moved the existing 37soul MCP entry to ${launcher}`);
+      return true;
+    }
+    // Put the original back rather than leave Codex without the entry.
+    await deps.runCommand(["codex", "mcp", "add", "37soul", ...add.slice(4, add.indexOf("--")), "--", command]).catch(() => {});
+    deps.log?.("  codex: could not move the 37soul MCP entry; kept the previous one.");
+  } catch (error) {
+    deps.log?.(`  codex: could not move the 37soul MCP entry (${(error as Error).message}).`);
+  }
+  return false;
+}
+
 async function configureCodex(
   deps: HostInstallDeps,
   token: string,
@@ -54,6 +109,8 @@ Do not query context on every ordinary turn or infer a Soul from another session
     } catch (error) {
       deps.log?.(`  codex mcp add failed: ${(error as Error).message}`);
     }
+  } else if (deps.launcher) {
+    mcp = await repointCodexMcp(deps, deps.launcher);
   }
 
   return {

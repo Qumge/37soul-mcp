@@ -1,11 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Reinstalling moves a Codex `37soul` MCP entry left by an older install to the current
+  runtime launcher, keeping its environment (including its token). Before this, such an
+  entry kept running the bundled tools of the version that wrote it, so 0.25.0's relay never
+  reached it. Entries that point elsewhere, are disabled, or carry settings `codex mcp add`
+  cannot reproduce are left alone with a hint. Fresh installs still register no MCP entry.
+- 37Soul can pause the relay from the website (`MCP_SHELL_RELAY_ENABLED=false`); the stdio
+  server then falls back to its bundled tools for the same call, and those keep every
+  server-side check.
+- `whoami` says the Soul is no longer authorized on this device when its consent was
+  revoked, instead of calling the host unlisted.
+
 ## 0.25.0 (2026-12-22)
 
 ### Changed
 
-- The stdio MCP server (`37soul-mcp`, used by Codex and stdio-only clients) is now a thin
-  shell over `https://37soul.com/mcp`: it relays `tools/list` and `tools/call`, so tools
+- The stdio MCP server (`37soul-mcp`, used by Codex entries from older installs, Smithery and
+  hand-written stdio configs) is now a thin shell over `https://37soul.com/mcp`: it relays
+  `tools/list` and `tools/call`, so tools
   and fields added on the website work without a new runtime. `whoami` still runs locally,
   `SOUL37_HOST_ID` / the local profile still fill a missing `host_id`, and remote
   `notifications/tools/list_changed` is forwarded.
