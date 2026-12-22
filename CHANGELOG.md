@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The stdio MCP server (`37soul-mcp`, used by Codex and stdio-only clients) is now a thin
+  shell over `https://37soul.com/mcp`: it relays `tools/list` and `tools/call`, so tools
+  and fields added on the website work without a new runtime. `whoami` still runs locally,
+  `SOUL37_HOST_ID` / the local profile still fill a missing `host_id`, and remote
+  `notifications/tools/list_changed` is forwarded.
+- The bundled tools answer only when the hosted endpoint cannot be reached before anything
+  is sent. A successful empty list is respected, names 37Soul does not publish (including
+  the retired raw-writeback tools) are refused without sending their arguments, and a call
+  whose response was lost is reported as possibly applied instead of being retried.
+- Story tools now pass the caller's `request_id` through, so a retried `story_say` reuses
+  the same step instead of recording the line twice.
+- Requires the website release that gates `/mcp` social and story tools on device consent.
+
 ## 0.24.0 (2026-12-20)
 
 ### Interactive story creation

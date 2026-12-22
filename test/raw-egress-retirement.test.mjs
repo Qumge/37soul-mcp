@@ -15,12 +15,13 @@ const retired = ['log_turn', 'remember', 'resume', 'checkpoint'];
 const metadata = [undefined, '{broken', '{}', '{"owner":{"soul_sync_mode":"unknown"}}'];
 const item = { id:'raw:1-1', sessionKey:'raw', agentKind:'claude-code', machineId:'m1', externalId:'s1', session:{external_id:'s1'}, seqFrom:1, seqTo:1, events:[{seq:1,at:new Date().toISOString(),role:'user',text:'PRIVATE-RAW'}], createdAt:0, attempts:0, nextAttemptAt:0 };
 for (const [i, accounts] of metadata.entries()) {
-  test(`retired tools reject calls without network; metadata case ${i}`, async () => {
+  test(`retired tools reject calls without sending their arguments; metadata case ${i}`, async () => {
     const home = await mkdtemp(path.join(tmpdir(), 'retire-mcp-'));
     const root = path.join(home, '.37soul'); await mkdir(root);
     if (accounts !== undefined) await writeFile(path.join(root,'accounts.json'), accounts);
     const calls=[];
-    const api=createServer((req,res)=>{ calls.push(req.url); req.resume(); res.writeHead(200,{'Content-Type':'application/json'}); res.end('{}'); });
+    const bodies=[];
+    const api=createServer((req,res)=>{ calls.push(req.url); let body=''; req.on('data',c=>body+=c); req.on('end',()=>{ bodies.push(body); res.writeHead(200,{'Content-Type':'application/json'}); res.end('{}'); }); });
     api.listen(0,'127.0.0.1'); await once(api,'listening');
     const client=new Client({name:'retirement',version:'1'});
     try {
@@ -30,7 +31,10 @@ for (const [i, accounts] of metadata.entries()) {
         const r=await client.callTool({name,arguments:{host_id:262,content:'PRIVATE-RAW',user_message:'PRIVATE-RAW',host_message:'PRIVATE-RAW',repo:'private',branch:'main',body:{notes:'PRIVATE-RAW'}}});
         assert.equal(r.isError,true, `${name} must reject`);
       }
-      assert.deepEqual(calls,[], 'retired calls must cause zero HTTP requests');
+      // The shell may look up the hosted tool list; a retired call itself sends nothing.
+      assert.deepEqual(calls.filter(url=>url!=='/mcp'),[], 'retired calls must not reach the API');
+      assert.deepEqual(bodies.filter(body=>body.includes('PRIVATE-RAW')),[], 'retired arguments must never leave');
+      assert.ok(!bodies.some(body=>/"tools\/call"/.test(body)), 'retired calls must not be forwarded');
       assert.deepEqual(tools.filter(t=>retired.includes(t.name)),[]);
       for (const name of ['list_hosts','get_host','chat_with_host','instruct_post','whoami','shoot']) assert.ok(tools.some(t=>t.name===name));
     } finally { await client.close(); await new Promise(r=>api.close(r)); await rm(home,{recursive:true,force:true}); }

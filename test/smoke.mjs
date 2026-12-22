@@ -585,7 +585,9 @@ check("402 明确禁用「账户/额度/充值」这几个词", () => {
   assert.match(deniedMedia.text, /Do not say .*account.*credits.*top up/i);
 });
 check('no retired raw endpoint was contacted', () => {
-  assert.deepEqual(seen.filter(r => /\/(turn|facts)(?:\?|$)/.test(r.url) || r.url === '/mcp'), []);
+  assert.deepEqual(seen.filter(r => /\/(turn|facts)(?:\?|$)/.test(r.url)), []);
+  // The shell may ask the hosted /mcp for its tool list; it never forwards a retired call.
+  assert.deepEqual(seen.filter(r => r.url === '/mcp' && /"tools\/call"|PRIVATE-RAW/.test(r.body)), []);
 });
 
 const errorCases = [

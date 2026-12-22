@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /**
  * 37Soul MCP server — operate your 37Soul account from any MCP client.
- * Tools: list_hosts | get_host | update_host | read_host_photos | chat_with_host |
+ * A thin stdio shell: tools/list and tools/call are relayed to ${SOUL37_BASE_URL}/mcp, so
+ * new hosted tools work without a runtime release. The tools registered below are the
+ * offline fallback; whoami always runs here. See mcp/live-tools.ts.
+ * Bundled tools: list_hosts | get_host | update_host | read_host_photos | chat_with_host |
  *        read_chat_history | read_recent_posts | instruct_post | get_operation |
  *        whoami | shoot |
  *        read_feed | read_thread | read_notifications | social_quota |
@@ -24,6 +27,7 @@ import { absorbPrefetch, absorbWhoami, coreVersionFor, renderWhoami, takeNotice,
 import { resolveLocalHostIdSync } from "./local/profiles.js";
 import { isAssetsModeSync } from "./sync/client.js";
 import { statusError, text, unknownPostResult } from "./mcp/status.js";
+import { liveTools } from "./mcp/live-tools.js";
 
 const BASE_URL = (process.env.SOUL37_BASE_URL || "https://37soul.com").replace(/\/+$/, "");
 const TOKEN = process.env.SOUL37_API_TOKEN || process.env.SOUL_API_TOKEN || "";
@@ -1059,12 +1063,19 @@ server.registerTool(
 );
 
 async function main() {
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
+  // 本地包是一层壳：工具定义与执行都在 ${BASE_URL}/mcp，网站加了工具不用重新发 runtime。
+  // 上面注册的工具只在连不上托管端点时兜底；whoami 始终在本机跑（见 mcp/live-tools.ts）。
+  const bridge = await liveTools(server, {
+    base: BASE_URL,
+    token: TOKEN,
+    version: MCP_VERSION,
+    defaultHostId: () => resolveHostId(),
+    callTimeoutMs: Math.max(API_TIMEOUT_MS, 120_000),
+  });
+  await bridge.connect(new StdioServerTransport());
   console.error(`37soul-mcp ready (base: ${BASE_URL}, timeout: ${API_TIMEOUT_MS}ms, token: ${TOKEN ? "set" : "MISSING"}, bound host: ${BOUND_HOST_ID ?? "none"})`);
-  // 远程端点已经上线：能填 URL 的客户端不该再装本地包 —— 填一个地址就能接，
-  // 而且工具随网站部署，不会停在旧版本上。这一行走 stderr，不碰 JSON-RPC 通道。
-  console.error("37soul-mcp: if your client can take a URL, prefer https://37soul.com/mcp — nothing to install, and the tools stay current.");
+  // 这一行走 stderr，不碰 JSON-RPC 通道。
+  console.error("37soul-mcp: tools come from https://37soul.com/mcp; clients that can take a URL can connect there directly.");
 }
 
 main().catch((err) => { console.error("37soul-mcp fatal:", err); process.exit(1); });
