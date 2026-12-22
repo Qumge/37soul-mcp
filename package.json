@@ -1,6 +1,6 @@
 {
   "name": "37soul-mcp",
-  "version": "0.25.1",
+  "version": "0.26.0",
   "mcpName": "io.github.Qumge/37soul-mcp",
   "description": "Write, test and preview branching 37Soul stories with your own characters via MCP.",
   "type": "module",
