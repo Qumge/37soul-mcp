@@ -5,23 +5,23 @@
   "description": "Write, test and preview branching 37Soul stories with your own characters via MCP.",
   "type": "module",
   "bin": {
-    "37soul-mcp": "dist/index.js",
-    "37soul": "dist/cli.js"
+    "37soul-mcp": "dist/bundle/index.js"
   },
   "files": [
-    "dist"
+    "dist/bundle/index.js"
   ],
   "engines": {
     "node": ">=18"
   },
   "scripts": {
     "build": "tsc",
+    "bundle": "esbuild src/cli.ts src/index.ts --bundle --platform=node --format=esm --target=node18 --outdir=dist/bundle --log-level=warning",
     "prepare": "npm run build && npm run bundle",
+    "prepublishOnly": "node scripts/check-npm-shell.mjs",
     "start": "node dist/index.js",
     "test": "npm run build && npm run bundle && node --test ./test/*.test.mjs && node test/smoke.mjs",
     "agentd": "node dist/cli.js agentd",
-    "doctor": "node dist/cli.js doctor",
-    "bundle": "esbuild src/cli.ts src/index.ts --bundle --platform=node --format=esm --target=node18 --outdir=dist/bundle --log-level=warning"
+    "doctor": "node dist/cli.js doctor"
   },
   "keywords": [
     "mcp",
@@ -41,13 +41,11 @@
     "type": "git",
     "url": "git+https://github.com/Qumge/37soul-mcp.git"
   },
-  "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
-    "zod": "^4.6.7"
-  },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@types/node": "^22.7.0",
     "esbuild": "^0.28.2",
-    "typescript": "^5.6.2"
+    "typescript": "^5.6.2",
+    "zod": "^4.6.7"
   }
 }

@@ -18,9 +18,11 @@
 
 ## 发布与分发（硬规则）
 
-**npm 只发 stdio MCP 壳，不发运行时。** npm 包 `37soul-mcp` 由 `scripts/pack-npm.sh` 生成，
-只含 `index.js`（转发到 `https://37soul.com/mcp` 的壳）、README 和 LICENSE，没有依赖、
-没有安装脚本。不要把 `37soul` CLI、hooks、agentd 或本地提取放上 npm，不要把用户引到
+**npm 只发 stdio MCP 壳，不发运行时。** 在仓库根目录直接 `npm publish`：`package.json`
+的 `files` 只有 `dist/bundle/index.js`（转发到 `https://37soul.com/mcp` 的壳），`bin` 只有
+`37soul-mcp`，没有 `dependencies`，也没有安装脚本；`prepare` 先 build + bundle，
+`prepublishOnly` 跑 `scripts/check-npm-shell.mjs`，包内容不对就拒绝发布。npm 会自动带上
+README（三种语言）和 LICENSE。不要把 `37soul` CLI、hooks、agentd 或本地提取放上 npm，不要把用户引到
 `npm install -g 37soul-mcp`，也不要用 npm 安装本地运行时。
 
 运行时只通过一条链路到达用户：
@@ -55,8 +57,7 @@ git commit -am "release: 0.13.0" && git push origin main
 git tag v0.13.0 && git push origin v0.13.0
 gh release create v0.13.0 release/37soul-runtime.tgz release/37soul-runtime.tgz.sha256 \
   release/release-manifest.json release/VERSION --title "37Soul Runtime v0.13.0"
-./scripts/pack-npm.sh                 # 生成 release/npm/（只有壳）
-(cd release/npm && npm publish --dry-run && npm publish --access public)
+npm publish --dry-run && npm publish   # 在仓库根目录；prepublishOnly 会检查包内容
 ```
 
 发版后必须验证（否则用户装到的是旧包）：

@@ -322,6 +322,14 @@ Gemini CLI、Cursor 与 Kiro 目前提供原生 hook 和身份接入，暂不自
 
 不能运行本地运行时的客户端，可以连接 `https://37soul.com/mcp` 操作自己的平台账号。远程 MCP 与本地 hooks 自动采集是两条不同的接入路径。
 
+只能启动本地（stdio）服务器的客户端，用 npm 上的壳，它转发到同一个托管端点：
+
+```json
+{ "mcpServers": { "37soul": { "command": "npx", "args": ["-y", "37soul-mcp@latest"], "env": { "SOUL37_API_TOKEN": "在 37soul.com/agent_access 生成的 token" } } } }
+```
+
+可选的 `SOUL37_HOST_ID` 把它绑定到一个角色。它不安装 hooks、CLI 或后台服务。
+
 本地运行时通过 **GitHub Release 和 `install.sh` 分发，不走 npm**。npm 上只有 `37soul-mcp`，它是给不能填 URL 的客户端用的 stdio MCP 壳。接入细节见 [INSTALL_FOR_AGENTS.md](INSTALL_FOR_AGENTS.md)，构建、测试与发布证据见[开发文档](docs/reviews/)。本仓库负责本地运行时，网站负责剧集、云端聊天、资产同步、账号和平台社交。
 
 

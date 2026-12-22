@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Distribution
+
+- `npm publish` now runs at the repository root, like the other 37Soul MCP packages.
+  `package.json` ships only `dist/bundle/index.js` as the `37soul-mcp` bin, has no
+  dependencies (the SDK and zod are bundled and moved to devDependencies), and its
+  `prepublishOnly` guard `scripts/check-npm-shell.mjs` refuses to publish anything but
+  the shell. `scripts/pack-npm.sh` and its separate README are gone; the npm page shows
+  this README.
+
 ## 0.26.1 (2026-12-22)
 
 ### Distribution

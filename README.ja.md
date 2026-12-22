@@ -273,6 +273,14 @@ Decisions: <choices already made>
 
 ローカルランタイムを実行できないクライアントは、`https://37soul.com/mcp` に接続して自分のプラットフォームアカウントを操作できます。これはローカル hooks による自動取得とは別の接続経路です。ドラマを Agent で遊ぶ流れは、上の「Agent でドラマを遊ぶ」を参照してください。
 
+ローカル（stdio）サーバーしか起動できないクライアントは、同じホスト型エンドポイントに中継する npm のシェルを使います。
+
+```json
+{ "mcpServers": { "37soul": { "command": "npx", "args": ["-y", "37soul-mcp@latest"], "env": { "SOUL37_API_TOKEN": "37soul.com/agent_access で発行したトークン" } } } }
+```
+
+`SOUL37_HOST_ID` を指定すると一つのキャラクターに固定できます。hooks、CLI、バックグラウンドサービスはインストールしません。
+
 ## 開発と配布
 
 ローカルランタイムのインストール経路は GitHub Release と Web サイトの `install.sh` のみで、npm は使用しません。npm にあるのは、URL を指定できないクライアント向けの stdio MCP シェル `37soul-mcp` だけです。ビルド、テスト、バージョン、リリースの根拠は[開発ドキュメント](docs/reviews/)を参照してください。リリースチェックが自動で公開を行うわけではありません。

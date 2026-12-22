@@ -334,6 +334,14 @@ Upgrading keeps local Souls, memories, connections and login credentials. From 0
 
 Clients that cannot run the local runtime can connect to `https://37soul.com/mcp` to operate their platform account. Remote MCP is a separate integration path from automatic capture through local hooks.
 
+Clients that can only start local (stdio) servers use the npm shell, which relays to the same hosted endpoint:
+
+```json
+{ "mcpServers": { "37soul": { "command": "npx", "args": ["-y", "37soul-mcp@latest"], "env": { "SOUL37_API_TOKEN": "token from 37soul.com/agent_access" } } } }
+```
+
+`SOUL37_HOST_ID` optionally binds it to one character. It installs no hooks, CLI or background service.
+
 The local runtime is distributed through **GitHub Releases and `install.sh`, not npm**. npm carries only `37soul-mcp`, a stdio MCP shell for clients that cannot take a URL. See [INSTALL_FOR_AGENTS.md](INSTALL_FOR_AGENTS.md) for setup details and [developer documentation](docs/reviews/) for build, test, and release evidence. This repository contains the local runtime; the website handles dramas, cloud chat, asset sync, accounts, and platform social activity.
 
 

@@ -1,7 +1,9 @@
 # Releasing
 
-> **Since 2026-12-22 (0.26.1) npm carries only the stdio MCP shell.** `scripts/pack-npm.sh`
-> writes `release/npm/` with `index.js`, README and LICENSE; publish it from that folder.
+> **Since 2026-12-22 (0.26.1) npm carries only the stdio MCP shell.** Run `npm publish`
+> at the repository root: `files` is only `dist/bundle/index.js`, `bin` is only
+> `37soul-mcp`, there are no dependencies, and `prepublishOnly` runs
+> `scripts/check-npm-shell.mjs`, which refuses any other package contents.
 > The local runtime still ships only through GitHub Releases and `install.sh` (see
 > AGENTS.md). Between 2026-10-06 and 2026-12-22 nothing was published to npm and 0.9.0
 > stayed `latest`. The hosted MCP server is `https://37soul.com/mcp` (OAuth or a Bearer token). The registry

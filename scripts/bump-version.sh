@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Bump the source and hosted MCP Registry version together. The runtime ships
 # through GitHub Releases and install.sh; npm carries only the stdio MCP shell
-# (scripts/pack-npm.sh). Keep package-lock metadata
+# (`npm publish` at the root, checked by scripts/check-npm-shell.mjs). Keep package-lock metadata
 # aligned with package.json before packing.
 #
 #   ./scripts/bump-version.sh 0.4.4
@@ -77,4 +77,4 @@ echo "All in agreement. Next: npm test, then pack and publish a GitHub Release."
 echo "  (the runtime never goes to npm; npm gets only the stdio MCP shell — see AGENTS.md)"
 echo "    ./scripts/pack-runtime.sh"
 echo "    git tag v$new && git push origin v$new"
-echo "    ./scripts/pack-npm.sh && (cd release/npm && npm publish --access public)"
+echo "    npm publish   # at the repository root; prepublishOnly checks it is only the shell"
