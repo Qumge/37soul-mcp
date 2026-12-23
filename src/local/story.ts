@@ -160,7 +160,7 @@ export async function storyJson(access:CloudAccountAccess,fetcher:typeof fetch,r
   const message=typeof body?.message==='string'?body.message:undefined;
   const line=error&&message?`${error}: ${message}`:error??message??`Story request failed (HTTP ${response.status}).`;
   if((error==='stale_stage'||error==='story_completed')&&body&&typeof body==='object'&&'next' in body)
-   return {ok:false,message:redact(`${line} The latest packet is on stdout; continue from its stage.`,access.token),packet:body};
+   return {ok:false,message:redact(error==='story_completed'?`${line} The saved ending is on stdout.`:`${line} The latest packet is on stdout; continue from its stage.`,access.token),packet:body};
   return {ok:false,message:redact(line,access.token)};
  }
  return {ok:true,body:body??(raw?raw:{ok:true})};

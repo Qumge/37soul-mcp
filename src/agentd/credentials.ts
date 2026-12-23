@@ -115,13 +115,14 @@ export async function saveLoginCredentials(root: string, input: SaveLoginCredent
   const kept = (config.credentials ?? []).filter(
     (raw) => {
       const credential = parseStoredCredential(raw);
-      return credential === null || !(
-        sameServerIssuer(credential.issuer, issuer) &&
-        credential.profile_id === input.profileId &&
-        credential.owner_id === input.ownerId &&
-        credential.cloud_device_uid === input.cloudDeviceUid &&
-        Object.prototype.hasOwnProperty.call(input.tokens, credential.runtime_kind)
-      );
+      if (credential === null) return true;
+      const sameAccount = sameServerIssuer(credential.issuer, issuer) &&
+        credential.profile_id === input.profileId && credential.owner_id === input.ownerId;
+      if (!sameAccount) return true;
+      // A new cloud device for this profile (the old one was disconnected on the website)
+      // retires every credential of the old device; they can never be selected again.
+      if (credential.cloud_device_uid !== input.cloudDeviceUid) return false;
+      return !Object.prototype.hasOwnProperty.call(input.tokens, credential.runtime_kind);
     },
   );
   const obtainedAt = new Date().toISOString();

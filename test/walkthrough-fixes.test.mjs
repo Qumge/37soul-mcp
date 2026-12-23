@@ -120,3 +120,16 @@ test('doctor asks 37Soul whether credentials still work only when asked to',asyn
  const records=checked.checks.find(c=>c.name==='codex: session records');
  assert.equal(records.waiting,true);
 });
+
+test('logging in on a fresh cloud device retires the old device credentials of that profile',async t=>{
+ const home=await mkdtemp(path.join(tmpdir(),'walk-creds-'));t.after(()=>rm(home,{recursive:true,force:true}));
+ const root=path.join(home,'.37soul');await mkdir(root,{recursive:true});
+ const {saveLoginCredentials,readCredentials}=await import('../dist/agentd/credentials.js');
+ const input={apiBaseUrl:base,machineId:'m',profileId:'p1',ownerId:'owner'};
+ await saveLoginCredentials(root,{...input,cloudDeviceUid:'old-device',tokens:{codex:'OLD-C','claude-code':'OLD-CC'}});
+ await saveLoginCredentials(root,{...input,profileId:'other',cloudDeviceUid:'old-device',tokens:{codex:'OTHER'}});
+ await saveLoginCredentials(root,{...input,cloudDeviceUid:'new-device',tokens:{codex:'NEW-C'}});
+ const {loadConfig}=await import('../dist/agentd/state.js');
+ const tokens=readCredentials(await loadConfig(root)).map(c=>`${c.profile_id}:${c.cloud_device_uid}:${c.token}`).sort();
+ assert.deepEqual(tokens,['other:old-device:OTHER','p1:new-device:NEW-C']);
+});
