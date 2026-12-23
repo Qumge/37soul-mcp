@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.27.0 (2026-12-23)
 
 ### Fixed (2026-12-23 user walkthrough)
 
@@ -27,7 +27,7 @@
 - `npm test` ignores the caller's `CODEX_THREAD_ID` / `CLAUDECODE`, so it passes when run
   inside Codex or Claude Code.
 
-## Unreleased
+## 0.27.0 (2026-12-23)
 
 ### Distribution
 
