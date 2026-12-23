@@ -1,7 +1,7 @@
 /** Account-scoped directory access. Credentials stay inside the runtime. */
 import type {RuntimeKind} from '../assets/protocol.js';
 import {loadConfig} from '../agentd/state.js';
-import {credentialForRuntime,selectCredentials} from '../agentd/credentials.js';
+import {credentialForRuntime,runtimeFromEnvironment,selectCredentials} from '../agentd/credentials.js';
 import {readAccountsIndex,resolveLocalAssetsProfileSync} from './profiles.js';
 import {assertProfileCloudIssuer,requireCloudIssuer} from './profile-issuer.js';
 import {openStore,StoreError} from './store.js';
@@ -10,7 +10,7 @@ export interface CloudAccountAccess {base:string;profile:string;owner:string;dev
 export async function cloudAccountAccess(root:string,profile:string,runtime:RuntimeKind|undefined,apiBase:string):Promise<CloudAccountAccess>{
  const base=requireCloudIssuer(apiBase);const config=await loadConfig(root);const store=await openStore(root,profile);
  try{const snap=await store.read();assertProfileCloudIssuer(snap,base,await readAccountsIndex(root));
-  const credential=credentialForRuntime(selectCredentials(config,profile,snap.owner_id,snap.cloud_device_uid,base),runtime);
+  const credential=credentialForRuntime(selectCredentials(config,profile,snap.owner_id,snap.cloud_device_uid,base),runtime??runtimeFromEnvironment());
   if(!credential||!snap.owner_id||!snap.cloud_device_uid)throw new StoreError('login_required','Account login required. Run 37soul login, then choose a Soul in your Agent.');
   return {base,profile,owner:snap.owner_id,device:snap.cloud_device_uid,localDevice:snap.device_id,token:credential.token};
  }finally{await store.close();}

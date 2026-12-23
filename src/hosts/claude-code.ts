@@ -4,7 +4,7 @@ import { readRuntimeEvidence, runtimeEvidenceChecks } from "./runtime-evidence.j
 import { editJsonFile, editManagedFragment, removeManagedFragment } from "../config-editor.js";
 import { CLAUDE_CODE_HOOK_EVENTS, createClaudeCodeAdapter, latestCompletedTurnSourceRefs } from "../adapters/claude-code.js";
 import type { HostSpec, HostInstallDeps, HostInstallResult, HostDoctorDeps, HostDoctorCheck } from "./types.js";
-import { parseHookPayload, readTextSafe, dirCheck } from "./shared.js";
+import { parseHookPayload, readTextSafe, sessionRecordsCheck } from "./shared.js";
 import { INSTRUCTIONS_FRAGMENT } from "./instructions.js";
 import { hookCommand } from "./hook-command.js";
 
@@ -157,7 +157,7 @@ async function doctor(deps: HostDoctorDeps): Promise<HostDoctorCheck[]> {
   }
 
   const projects = path.join(deps.home, ".claude", "projects");
-  checks.push(await dirCheck(`${agentKind}: session records`, projects));
+  checks.push(await sessionRecordsCheck(`${agentKind}: session records`, projects));
   checks.push(...runtimeEvidenceChecks("claude-code", await readRuntimeEvidence(deps.home, "claude-code")));
   return checks;
 }

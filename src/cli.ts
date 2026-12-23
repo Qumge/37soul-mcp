@@ -36,7 +36,7 @@ import { sameServerIssuer } from "./agentd/server-identity.js";
 import { saveLoginCredentials } from "./agentd/credentials.js";
 import { getGitState } from "./agentd/git-state.js";
 import { repoKey } from "./repo-key.js";
-import { deviceLogin, install, planInstall, status as statusReport, uninstall, type InstallDeps } from "./install.js";
+import { deviceLogin, install, installManifestPath, planInstall, status as statusReport, uninstall, type InstallDeps } from "./install.js";
 import { runDoctor } from "./doctor.js";
 import { detectLang, messages } from "./i18n.js";
 import { runHookCommand } from "./hook.js";
@@ -199,7 +199,7 @@ export async function main(argv: string[], io: CliIO): Promise<number> {
       return doctor.ok ? 0 : 1;
     }
     case "doctor": {
-      const doctor = await runDoctor(deps);
+      const doctor = await runDoctor({ ...deps, validateCredentials: true });
       for (const check of doctor.checks) io.stdout(`${formatCheck(check)}\n`);
       const summary = doctorSummary(doctor.checks);
       if (summary) io.stdout(summary);
@@ -1280,6 +1280,17 @@ async function invalidLoginMetadata(root: string): Promise<string | null> {
   return null;
 }
 
+/** Runtime kinds the last `37soul install` connected on this machine (all of them if unknown). */
+async function installedRuntimeKinds(home: string): Promise<string[]> {
+  try {
+    const manifest = JSON.parse(await readFile(installManifestPath(home), "utf8")) as { entries?: Array<{ agent?: unknown }> };
+    const installed = new Set((manifest.entries ?? []).map((entry) => entry.agent).filter((agent): agent is string => typeof agent === "string"));
+    const kinds = RUNTIME_KINDS.filter((kind) => installed.has(kind));
+    if (kinds.length > 0) return kinds;
+  } catch { /* no manifest: older install or a hand-made setup */ }
+  return [...RUNTIME_KINDS];
+}
+
 export async function loginCommand(
   root: string,
   rest: string[],
@@ -1331,7 +1342,9 @@ export async function loginCommand(
   const machineId = await readProfileDeviceId(root, profileId);
   const clientVersion = await readClientVersion(fileURLToPath(import.meta.url));
 
-  const login = await deviceLogin(deps, [...RUNTIME_KINDS], { assetsMode: true, machineId, clientVersion, hostId });
+  // Ask only for the Agents this machine actually connected; the approval page and the
+  // website's connection list then show what is really here (not all eight hosts).
+  const login = await deviceLogin(deps, await installedRuntimeKinds(deps.home), { assetsMode: true, machineId, clientVersion, hostId });
 
   if (!login.owner_id) {
     io.stderr("login returned no owner_id\n");
@@ -1392,14 +1405,23 @@ export async function loginCommand(
   }
 
   // "login then first sync": best-effort push/pull of every assets-mode profile.
-  // A sync failure must never fail the login — surface it on stderr and keep going.
+  // A sync failure must never fail the login — surface it on stderr and keep going —
+  // except device_revoked: the server rejected the device we just logged in with, and
+  // sync removed the new credentials. Reporting success would leave the user in a loop.
+  let deviceRevoked = false;
   try {
     const synced = await runSyncProfiles(root);
     for (const { report } of synced) {
-      if (report.error) io.stderr(`sync deferred: ${report.error}\n`);
+      // Both clear the credentials this login just stored (sync/client.ts handleRevokedOrRejected).
+      if (report.error === "device_revoked" || report.error === "token_invalid") deviceRevoked = true;
+      else if (report.error) io.stderr(`sync deferred: ${report.error}\n`);
     }
   } catch (error) {
     io.stderr(`sync deferred: ${error instanceof Error ? error.message : String(error)}\n`);
+  }
+  if (deviceRevoked) {
+    io.stderr("37Soul refused this device: it was disconnected on the website and the server did not issue a new one. Local data is unchanged. Try 37soul login again; if this repeats, contact support.\n");
+    return 1;
   }
 
   // Path B: the selected website Soul arrives via the first Pull, not in the

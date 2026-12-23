@@ -7,6 +7,7 @@
  */
 import { normalizeServerIssuer, sameServerIssuer } from "./server-identity.js";
 import { loadConfig, saveConfig, type AgentConfig } from "./state.js";
+import { codexEnvironmentSession } from "./codex-native.js";
 
 export interface StoredCredential {
   issuer: string;
@@ -66,6 +67,18 @@ export function selectCredentials(
     byRuntime.set(credential.runtime_kind, credential);
   }
   return [...byRuntime.values()];
+}
+
+/**
+ * The Agent this CLI process runs inside, when the host says so itself: Codex exports
+ * CODEX_THREAD_ID, Claude Code exports CLAUDECODE=1 to its tools. Commands without
+ * --agent use it to pick that Agent's own credential, so revoking one connection on the
+ * website stops that Agent instead of silently falling back to another Agent's token.
+ */
+export function runtimeFromEnvironment(env: NodeJS.ProcessEnv = process.env): "codex" | "claude-code" | undefined {
+  if (codexEnvironmentSession(env)) return "codex";
+  if (env.CLAUDECODE === "1") return "claude-code";
+  return undefined;
 }
 
 export function credentialForRuntime(

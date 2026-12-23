@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+### Fixed (2026-12-23 user walkthrough)
+
+- `37soul login` no longer reports success when 37Soul refuses the device right away
+  (for example after "disconnect this device" on the website): it exits 1 and says so.
+  Needs the website fix that issues a fresh device on re-login.
+- Login asks only for the Agents `37soul install` connected on this machine, so the
+  approval page and the website's connection list show what is really installed.
+- Commands without `--agent` use the credential of the Agent they run in (Codex via
+  `CODEX_THREAD_ID`, Claude Code via `CLAUDECODE=1`). Revoking one Agent on the website
+  now stops that Agent's CLI instead of falling back to another Agent's credential.
+- `37soul doctor` asks 37Soul whether each stored credential still works and marks revoked
+  ones ✗. Install still runs doctor offline. Missing session folders before an Agent's
+  first run show as … instead of ✗.
+- `37soul story say|choose|advance --request-id <id>` lets a retry after a timeout be
+  recorded once; `story start --restart` is required to replay a finished story, which
+  otherwise refuses with `story_completed` and prints the saved ending.
+- Story help and the bundled MCP story tools say to write a scene only when the result has
+  a stage (creator-written stories already include those scenes).
+- The connect hand-off lists `37soul tools` in `read_capabilities`.
+- Install removes runtime versions an upgrade left behind, keeping the current one, the
+  previous one and any version an Agent config still names.
+- The install log no longer says "transcript fallback" for hosts that do not need a hook.
+- `npm test` ignores the caller's `CODEX_THREAD_ID` / `CLAUDECODE`, so it passes when run
+  inside Codex or Claude Code.
+
+## Unreleased
+
 ### Distribution
 
 - `npm publish` now runs at the repository root, like the other 37Soul MCP packages.

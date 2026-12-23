@@ -2,7 +2,7 @@ import path from "node:path";
 import { editManagedFragment, removeManagedFragment } from "../config-editor.js";
 import { removeCodexHookConfig, codexHookConfigPath, CODEX_HOOK_EVENTS, createCodexAdapter, latestCodexCompletedTurnRefs } from "../adapters/codex.js";
 import type { HostSpec, HostInstallDeps, HostInstallResult, HostDoctorDeps, HostDoctorCheck } from "./types.js";
-import { parseHookPayload, readTextSafe, dirCheck } from "./shared.js";
+import { parseHookPayload, readTextSafe, sessionRecordsCheck } from "./shared.js";
 import { INSTRUCTIONS_FRAGMENT } from "./instructions.js";
 
 export function codexInstructionsPath(home: string): string {
@@ -139,7 +139,7 @@ async function doctor(deps: HostDoctorDeps): Promise<Array<HostDoctorCheck & { w
   return [
     {name: "codex: instructions", ok: instructions.includes("37soul:begin"), detail: codexInstructionsPath(deps.home)},
     {name: "codex: local session bridge", ok: instructions.includes("CODEX_THREAD_ID"), detail: "No 37Soul hook approval required. Connect reads Codex's native session ID and verifies its exact local rollout. Background capture starts only after explicit connection; installation alone does not prove model adoption or completed extraction."},
-    await dirCheck("codex: session records", sessions),
+    await sessionRecordsCheck("codex: session records", sessions),
   ];
 }
 

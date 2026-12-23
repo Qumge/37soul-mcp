@@ -34,6 +34,32 @@ export interface DoctorDeps {
   runtimeWaitMs?: number;
   /** Starting directory for the repo lookup; `findRepoRoot` walks up for `.git`. Defaults to process.cwd(). */
   cwd?: string;
+  /**
+   * Ask 37Soul whether each stored credential still works. Only the explicit `37soul doctor`
+   * sets this: install also runs doctor and must stay free of network requests.
+   */
+  validateCredentials?: boolean;
+}
+
+type CredentialState = "valid" | "revoked" | "unchecked";
+
+/** One cheap authenticated read per credential; anything but 2xx/401 stays unchecked. */
+async function serverCredentialStates(deps: DoctorDeps, credentials: ReadonlyArray<{ issuer: string; token: string; runtime_kind: string }>): Promise<Map<string, CredentialState>> {
+  const states = new Map<string, CredentialState>();
+  await Promise.all(credentials.map(async (credential) => {
+    let state: CredentialState = "unchecked";
+    try {
+      const response = await deps.fetch(`${credential.issuer.replace(/\/+$/, "")}/api/v1/me/hosts?limit=1`, {
+        method: "GET", redirect: "error", signal: AbortSignal.timeout(4000),
+        headers: { Authorization: `Bearer ${credential.token}`, Accept: "application/json" },
+      });
+      await response.body?.cancel().catch(() => {});
+      if (response.ok) state = "valid";
+      else if (response.status === 401) state = "revoked";
+    } catch { /* offline or blocked: keep the local verdict */ }
+    if (states.get(credential.runtime_kind) !== "valid") states.set(credential.runtime_kind, state);
+  }));
+  return states;
 }
 
 export interface DoctorCheck {
@@ -171,14 +197,22 @@ export async function runDoctor(deps: DoctorDeps): Promise<{ checks: DoctorCheck
   }
   const agents = [...new Set([...Object.keys(config.tokens), ...manifestAgents, ...readCredentials(config).map(credential => credential.runtime_kind)])];
 
+  const serverStates = deps.validateCredentials && credentials.length > 0
+    ? await serverCredentialStates(deps, credentials)
+    : new Map<string, CredentialState>();
   for (const agentKind of agents) {
     const scoped = credentials.some(credential => credential.runtime_kind === agentKind);
+    const state = serverStates.get(agentKind);
     checks.push({
       name: `${agentKind}: sync credential`,
-      ok: scoped,
-      detail: scoped
-        ? "locally scoped to this server, profile, owner, device and runtime (not server-validated)"
-        : "not available — run `37soul login`",
+      ok: scoped && state !== "revoked",
+      detail: !scoped
+        ? "not available — run `37soul login`"
+        : state === "revoked"
+          ? "revoked or expired on 37Soul — run `37soul login`"
+          : state === "valid"
+            ? "valid on 37Soul for this server, profile, owner, device and runtime"
+            : "locally scoped to this server, profile, owner, device and runtime (not server-validated)",
     });
 
     // Host-specific checks stay in this exact place in the per-agent report.

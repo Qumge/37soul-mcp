@@ -19,7 +19,7 @@
     "prepare": "npm run build && npm run bundle",
     "prepublishOnly": "node scripts/check-npm-shell.mjs",
     "start": "node dist/index.js",
-    "test": "npm run build && npm run bundle && node --test ./test/*.test.mjs && node test/smoke.mjs",
+    "test": "npm run build && npm run bundle && env -u CODEX_THREAD_ID -u CLAUDECODE node --test ./test/*.test.mjs && node test/smoke.mjs",
     "agentd": "node dist/cli.js agentd",
     "doctor": "node dist/cli.js doctor"
   },

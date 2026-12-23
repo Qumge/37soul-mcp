@@ -1,7 +1,7 @@
 /** Local identity broker: scoped credentials never enter the agent's output. */
 import type {RuntimeKind} from '../assets/protocol.js';
 import {loadConfig} from '../agentd/state.js';
-import {credentialForRuntime, selectCredentials} from '../agentd/credentials.js';
+import {credentialForRuntime, runtimeFromEnvironment, selectCredentials} from '../agentd/credentials.js';
 import {openStore, StoreError} from './store.js';
 import {readAccountsIndex} from './profiles.js';
 import {assertProfileCloudIssuer, requireCloudIssuer} from './profile-issuer.js';
@@ -15,7 +15,7 @@ export async function prepareLocalIdentity(root: string, profileId: string, host
     try {
       const snap = await store.read();
       assertProfileCloudIssuer(snap, base, await readAccountsIndex(root));
-      const credential = credentialForRuntime(selectCredentials(config, profileId, snap.owner_id, snap.cloud_device_uid, base), runtime);
+      const credential = credentialForRuntime(selectCredentials(config, profileId, snap.owner_id, snap.cloud_device_uid, base), runtime ?? runtimeFromEnvironment());
       if (!credential) throw new StoreError('login_required', 'No credential for this account/server/runtime. Run 37soul login, then choose a Soul in your Agent.');
       const soul = Object.values(snap.souls).find(candidate => candidate.legacy_host_id === hostId);
       const consent = soul ? snap.consents[`${snap.cloud_device_uid}:${soul.soul_uid}`] : undefined;

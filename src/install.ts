@@ -242,6 +242,61 @@ export async function installRuntime(deps: {
   return { dir, launcher, mode };
 }
 
+/** Files outside our manifest that may still name an older launcher (hand-kept or custom settings). */
+function runtimeReferenceFiles(home: string): string[] {
+  return [
+    path.join(home, ".codex", "config.toml"),
+    path.join(home, ".claude", "settings.json"),
+    path.join(home, ".claude.json"),
+    path.join(home, ".cursor", "hooks.json"),
+    path.join(home, ".cursor", "mcp.json"),
+    path.join(home, ".gemini", "settings.json"),
+    path.join(home, ".config", "opencode", "plugins", "37soul-soul.js"),
+    path.join(home, ".config", "opencode", "opencode.json"),
+    path.join(home, ".hermes", "agent-hooks", "37soul-hook.py"),
+    path.join(home, ".pi", "agent", "extensions", "37soul-soul.ts"),
+    path.join(home, ".kiro", "hooks", "37soul.json"),
+    path.join(home, ".kiro", "settings", "mcp.json"),
+    plistPath(home),
+    systemdPath(home),
+  ];
+}
+
+/**
+ * Remove runtime versions an upgrade left behind. Keeps the current version and the one
+ * before it (a quick rollback target), and any version a known config file still names —
+ * a hand-kept MCP entry pointing at an old launcher keeps working. Only directories this
+ * installer created (with its `.installed` marker) are touched.
+ */
+export async function pruneRuntimes(home: string, currentVersion: string, log: (line: string) => void = () => {}): Promise<string[]> {
+  const root = path.join(dataRoot(home), "runtime");
+  const semver = /^(\d+)\.(\d+)\.(\d+)$/;
+  const parse = (v: string) => (v.match(semver) ?? []).slice(1).map(Number);
+  const newer = (a: string, b: string) => { const x = parse(a), y = parse(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+  let names: string[];
+  try { names = (await readdir(root)).filter((name) => semver.test(name)); } catch { return []; }
+  const older = names.filter((name) => name !== currentVersion && newer(name, currentVersion) < 0).sort(newer).reverse();
+  const candidates = older.slice(1);
+  if (candidates.length === 0) return [];
+  const referenced = new Set<string>();
+  for (const file of runtimeReferenceFiles(home)) {
+    let text: string;
+    try { text = await readFile(file, "utf8"); } catch { continue; }
+    for (const name of candidates) if (text.includes(`${path.sep}runtime${path.sep}${name}${path.sep}`)) referenced.add(name);
+  }
+  const removed: string[] = [];
+  for (const name of candidates) {
+    if (referenced.has(name)) continue;
+    const dir = path.join(root, name);
+    if (!(await existsFile(path.join(dir, ".installed")))) continue;
+    await rm(dir, { recursive: true, force: true });
+    removed.push(name);
+  }
+  if (removed.length > 0) log(`  removed ${removed.length} old runtime version(s): ${removed.join(", ")}`);
+  if (referenced.size > 0) log(`  kept ${[...referenced].join(", ")}: still named by an agent config`);
+  return removed;
+}
+
 export function launcherScript(recordedNode: string, runtimeRoot?: string): string {
   const escaped = recordedNode.replace(/'/g, "'\\''");
   // ⚠️ ROOT 写死成绝对路径：经 ~/.local/bin/37soul 这条软链调用时，BASH_SOURCE 是
@@ -628,7 +683,7 @@ export async function install(
           `extraction=${r.extraction_capable ? "yes" : "no"} injection=${r.injection_capable ? "yes" : "no"}`,
       );
     } else {
-      log(`  ${agentKind}: hook=${configured.hook ? "yes" : "no (transcript fallback)"} instructions=yes mcp=${configured.mcp ? "yes" : "no"}`);
+      log(`  ${agentKind}: hook=${configured.hook ? "yes" : "no (not needed: connect reads the native session)"} instructions=yes mcp=${configured.mcp ? "yes" : "no"}`);
     }
   }
   await saveConfig(root, config);
@@ -689,6 +744,10 @@ export async function install(
     { version: 1, updated_at: new Date(deps.now?.() ?? Date.now()).toISOString(), entries },
     0o600,
   );
+
+  await pruneRuntimes(deps.home, runtimeMeta.version, log).catch((error) => {
+    log(`  old runtime versions were kept: ${(error as Error).message}`);
+  });
 
   return {
     installed: results,

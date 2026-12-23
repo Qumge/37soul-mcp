@@ -16,6 +16,8 @@ export function localReadCapabilities(hostId: unknown, runtime: unknown) {
    post:`37soul social post --host ${id} --agent ${runtime} --channel <slug> --text -`,
   },
   story:{command:'37soul story --help'},
+  // Website tools without a dedicated command; its output explains `37soul call`.
+  tools:{command:'37soul tools'},
  };
 }
 export function compactConnectionIdentity(identity:Record<string,unknown>):Record<string,unknown>{

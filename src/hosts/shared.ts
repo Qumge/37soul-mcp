@@ -41,6 +41,12 @@ export async function readTextSafe(file: string): Promise<string> {
   }
 }
 
+/** A host's session folder appears on its first run; before that it is waiting, not broken. */
+export async function sessionRecordsCheck(name: string, dir: string): Promise<HostDoctorCheck> {
+  const check = await dirCheck(name, dir);
+  return check.ok ? check : { name, ok: false, waiting: true, detail: `${dir} — appears after the first session in this Agent` };
+}
+
 export async function dirCheck(name: string, dir: string): Promise<HostDoctorCheck> {
   try {
     const info = await stat(dir);

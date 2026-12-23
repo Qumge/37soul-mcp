@@ -19,31 +19,34 @@ import {cloudAccountAccess,requireCurrentAccount,type CloudAccountAccess} from '
 import {redact,requireConnectedSoul,type SocialDeps,type SocialIO} from './social.js';
 import {StoreError} from './store.js';
 
-const VALUE_FLAGS=new Set(['--host','--agent','--profile','--series','--text','--stage','--option']);
+const VALUE_FLAGS=new Set(['--host','--agent','--profile','--series','--text','--stage','--option','--request-id']);
+const BOOLEAN_FLAGS=new Set(['--restart']);
 const SUBCOMMANDS:Record<string,string[]>={
  list:[],
  show:['--series'],
- start:['--series'],
- say:['--series','--text'],
+ start:['--series','--restart'],
+ say:['--series','--text','--request-id'],
  write:['--series','--stage','--text'],
- choose:['--series','--option'],
- advance:['--series'],
+ choose:['--series','--option','--request-id'],
+ advance:['--series','--request-id'],
 };
 const COMMON=['--host','--agent','--profile'];
 const POSITIVE=/^[1-9]\d*$/;
 /** Server stage ids look like `event:123` or `reply:45`. */
 const STAGE_ID=/^[A-Za-z0-9_:-]{1,128}$/;
 const OPTION_KEY=/^[A-Za-z0-9_-]{1,64}$/;
+const REQUEST_ID=/^[A-Za-z0-9_-]{1,128}$/;
 
 export const STORY_USAGE=`usage:
   37soul story list --host <id> [--agent <kind>] [--profile <id>]   this Soul's dramas and your progress
   37soul story show --host <id> [--series <n>]                       the current packet (or the intro before you start)
-  37soul story start --host <id> [--series <n>]
-  37soul story say --host <id> --text <text|-> [--series <n>]        what the player says or does
+  37soul story start --host <id> [--series <n>] [--restart]          --restart only when the player asks to replay a finished story
+  37soul story say --host <id> --text <text|-> [--series <n>] [--request-id <id>]   what the player says or does
   37soul story write --host <id> --stage <stage_id> --text <text|-> [--series <n>]   the scene or reply you wrote
-  37soul story choose --host <id> --option <key> [--series <n>]      commit the player's confirmed choice
-  37soul story advance --host <id> [--series <n>]                    go to the next chapter
-  --series defaults to 1. --text - reads the text from stdin.
+  37soul story choose --host <id> --option <key> [--series <n>] [--request-id <id>]  commit the player's confirmed choice
+  37soul story advance --host <id> [--series <n>] [--request-id <id>]               go to the next chapter
+  --series defaults to 1. --text - reads the text from stdin. --request-id: pass the same
+  value again only when retrying that exact step after a timeout, so it is recorded once.
 `;
 
 export const STORY_HOW_TO_PLAY=`how to play (for agents):
@@ -58,7 +61,11 @@ export const STORY_HOW_TO_PLAY=`how to play (for agents):
                     the response has a reply stage for you to write.
     say_or_advance  the chapter's choice is made. Keep talking with say, or run story advance
                     when the player wants the next chapter.
-    completed       the story is over; tell the player the ending.
+    completed       the story is over; tell the player the ending. It stays saved: say and
+                    start refuse with story_completed. Replay only if the player asks
+                    (story start --restart).
+  After choose or advance, write only when the response has a stage; without one the
+  scene is already in the transcript, so show it and follow next.
     publish_on_web  nothing is published yet; the owner publishes a story on 37soul.com.
   Never write the player's lines or make a choice for them. When the player commits to one
   of decision.options, ask them to confirm, then run story choose --option <key>.
@@ -83,9 +90,15 @@ export function parseStoryArgs(argv:string[]):{sub:string;hostId:number;runtime?
  const allowed=sub?SUBCOMMANDS[sub]:undefined;
  if(!allowed)throw new UsageError(sub?`unknown story command: ${sub}`:'missing story command');
  const flags=new Map<string,string>();
+ let restart=false;
  for(let i=0;i<args.length;i++){
   const arg=args[i];
   if(!arg.startsWith('--'))throw new UsageError(`unexpected argument: ${arg}`);
+  if(BOOLEAN_FLAGS.has(arg)){
+   if(!allowed.includes(arg))throw new UsageError(`unsupported option for story ${sub}: ${arg}`);
+   if(restart)throw new UsageError(`${arg} given more than once`);
+   restart=true;continue;
+  }
   if(!VALUE_FLAGS.has(arg)||!(COMMON.includes(arg)||allowed.includes(arg)))throw new UsageError(`unsupported option for story ${sub}: ${arg}`);
   const value=args[i+1];
   if(value===undefined||value.startsWith('--'))throw new UsageError(`${arg} requires a value`);
@@ -101,13 +114,16 @@ export function parseStoryArgs(argv:string[]):{sub:string;hostId:number;runtime?
  if(text!==undefined&&text!=='-'&&!text.trim())throw new UsageError('--text must not be empty');
  const needText=()=>{if(text===undefined)throw new UsageError(`story ${sub} needs --text <text> (or --text - to read stdin)`);return text;};
  const withSeries=(body:Record<string,unknown>)=>series===undefined?body:{series,...body};
+ const requested=flags.get('--request-id');
+ if(requested!==undefined&&!REQUEST_ID.test(requested))throw new UsageError('--request-id must be 1-128 letters, digits, - or _');
+ const stepKey=()=>requested??randomUUID();
  const base=`/api/v1/me/hosts/${hostId}`;
  let request:Request;
  switch(sub){
   case 'list':request={method:'GET',route:`${base}/stories`};break;
   case 'show':request={method:'GET',route:`${base}/story${series===undefined?'':`?series=${series}`}`};break;
-  case 'start':request={method:'POST',route:`${base}/story/start`,body:withSeries({})};break;
-  case 'say':{const t=needText();const key=randomUUID();request={method:'POST',route:`${base}/story/say`,body:withSeries({text:t,client_request_id:key}),key,readText:t==='-'};break;}
+  case 'start':request={method:'POST',route:`${base}/story/start`,body:withSeries(restart?{restart:true}:{})};break;
+  case 'say':{const t=needText();const key=stepKey();request={method:'POST',route:`${base}/story/say`,body:withSeries({text:t,client_request_id:key}),key,readText:t==='-'};break;}
   case 'write':{
    const stage=flags.get('--stage');
    if(stage===undefined)throw new UsageError('story write needs --stage <stage_id> (the stage.id of the last response)');
@@ -118,9 +134,9 @@ export function parseStoryArgs(argv:string[]):{sub:string;hostId:number;runtime?
    const option=flags.get('--option');
    if(option===undefined)throw new UsageError('story choose needs --option <key> (a key from decision.options)');
    if(!OPTION_KEY.test(option))throw new UsageError('--option must be a key from decision.options (letters, digits, - or _)');
-   const key=randomUUID();request={method:'POST',route:`${base}/story/choose`,body:withSeries({option_key:option,idempotency_key:key}),key};break;
+   const key=stepKey();request={method:'POST',route:`${base}/story/choose`,body:withSeries({option_key:option,idempotency_key:key}),key};break;
   }
-  case 'advance':{const key=randomUUID();request={method:'POST',route:`${base}/story/advance`,body:withSeries({idempotency_key:key}),key};break;}
+  case 'advance':{const key=stepKey();request={method:'POST',route:`${base}/story/advance`,body:withSeries({idempotency_key:key}),key};break;}
   default:throw new UsageError(`unknown story command: ${sub}`);
  }
  return {sub,hostId,runtime:runtime as RuntimeKind|undefined,request};
@@ -143,7 +159,7 @@ export async function storyJson(access:CloudAccountAccess,fetcher:typeof fetch,r
   const error=typeof body?.error==='string'?body.error:undefined;
   const message=typeof body?.message==='string'?body.message:undefined;
   const line=error&&message?`${error}: ${message}`:error??message??`Story request failed (HTTP ${response.status}).`;
-  if(error==='stale_stage'&&body&&typeof body==='object'&&'next' in body)
+  if((error==='stale_stage'||error==='story_completed')&&body&&typeof body==='object'&&'next' in body)
    return {ok:false,message:redact(`${line} The latest packet is on stdout; continue from its stage.`,access.token),packet:body};
   return {ok:false,message:redact(line,access.token)};
  }

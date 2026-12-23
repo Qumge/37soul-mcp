@@ -103,6 +103,8 @@ export interface HostDoctorCheck {
   ok: boolean;
   detail: string;
   fatal?: boolean;
+  /** Not yet happened (rendered as …), e.g. a host that has not run a session yet. */
+  waiting?: boolean;
 }
 
 export interface HostDoctorDeps {

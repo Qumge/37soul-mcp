@@ -118,3 +118,27 @@ test('Codex native ID conflicts cannot select another session or grant consent',
  t.after(()=>{if(old===undefined)delete process.env.CODEX_THREAD_ID;else process.env.CODEX_THREAD_ID=old;});
  for(const agent of ['codex','claude-code']){const out=output();assert.notEqual(await main(['connect','--host','277','--agent',agent,'--session','10000000-0000-4000-8000-000000000002'],out),0);assert.match(out.out.stderr,/conflict|does not match/i);}assert.equal(f.calls.length,0);assert.equal(f.selected.size,0);
 });
+
+// 2026-12-23 walkthrough: logging in again after the website revoked this device printed
+// "logged in" while sync had just deleted the new credentials; every command then asked
+// for another login. Login must say so instead.
+test('login reports a refused device instead of claiming success',async t=>{
+ const f=await fixture(t);
+ const {configureSyncHttp}=await import('../dist/sync/client.js');
+ configureSyncHttp(async()=>new Response(JSON.stringify({error:{code:'device_revoked',message:'device revoked',retryable:false}}),{status:401,headers:{'Content-Type':'application/json'}}));
+ t.after(()=>configureSyncHttp(null));
+ const out=output();
+ const code=await loginCommand(f.root,[],out,{apiBase:base,fetch:globalThis.fetch,openBrowser:false,runCommand:async()=>({code:0,stdout:'',stderr:''}),log:()=>{}});
+ assert.equal(code,1,out.out.stderr);
+ assert.match(out.out.stderr,/refused this device/);
+ assert.doesNotMatch(out.out.stdout,/Account ready/);
+});
+
+test('login asks only for the agents this machine installed',async t=>{
+ const f=await fixture(t);const inner=globalThis.fetch;const bodies=[];
+ globalThis.fetch=async(url,options={})=>{if(new URL(url).pathname.endsWith('/device_codes'))bodies.push(JSON.parse(options.body));return inner(url,options);};
+ await writeFile(path.join(f.root,'install-manifest.json'),JSON.stringify({version:1,entries:[{agent:'codex',kind:'fragment'},{agent:'claude-code',kind:'hooks'},{kind:'config'}]}));
+ const out=output();
+ assert.equal(await loginCommand(f.root,[],out,{home:f.home,apiBase:base,fetch:globalThis.fetch,openBrowser:false,runCommand:async()=>({code:0,stdout:'',stderr:''}),log:()=>{}}),0,out.out.stderr);
+ assert.deepEqual(bodies[0].agents,['claude-code','codex']);
+});
